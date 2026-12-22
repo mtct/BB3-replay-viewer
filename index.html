@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Viewer replay Blood Bowl 3</title>
+<meta name="claude:search" content="Viewer di replay di Blood Bowl 3: si apre un file .bbr e la partita scorre sul campo passo per passo, a velocità normale o x2, con salto all'inizio di ogni drive. Campo in alto a tutta larghezza, controlli in basso a sinistra, squadre, panchina, reroll e inducement in basso a destra. Mostra le zone di marcatura (tackle zone) delle due squadre. Match replay player.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{color-scheme:dark;--bg:#0f1f19;--panel:#15291f;--line:#2b4437;--ink:#f1f5ec;--dim:#a3b8a9;--a:#ff6a45;--b:#58b4ff;--ball:#e3a457;
+  --cond:"Avenir Next Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.35 "Avenir Next",system-ui,"Segoe UI",sans-serif}
+button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:6px;cursor:pointer;min-height:32px}
+button:hover{border-color:var(--dim)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+#app{min-height:100%;display:grid;grid-template-rows:minmax(300px,1fr) 370px}
+#field{position:relative;overflow-x:auto;overflow-y:hidden;background:#1d3527;height:100%}
+#pitch{display:block;margin:auto;user-select:none;-webkit-user-select:none}
+#pitch text{font-family:var(--cond);font-weight:700;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.tok{cursor:pointer}
+.tok .ring{display:none}.tok.hl .ring{display:block}
+.tzn{fill:#fff;opacity:.85;font-size:11px}
+#drop{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:16px;background:#0f1f19c9}
+#drop h1{margin:0;font:700 clamp(28px,4vw,46px)/1.05 var(--cond)}
+#drop p{margin:0;max-width:56ch;color:var(--dim);font-size:16px}
+#drop .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#drop button{padding:0 18px;min-height:44px;font-size:16px;background:var(--panel)}
+#drop button.main{background:var(--ink);color:#10201a;font-weight:600}
+#err{color:#ffb39e!important}
+body.over #field{outline:3px dashed var(--ink);outline-offset:-8px}
+#bottom{display:grid;grid-template-columns:minmax(330px,27%) minmax(0,1fr);background:var(--panel);border-top:2px solid #f1f5ec55;min-height:0}
+#ctl{display:flex;flex-direction:column;gap:6px;padding:9px 14px;border-right:1px solid var(--line);min-height:0}
+#score{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;font:700 16px/1.1 var(--cond)}
+#score span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#score span:last-child{text-align:right}
+#score b{font-size:28px;font-variant-numeric:tabular-nums}
+#when{display:flex;justify-content:space-between;gap:8px;color:var(--dim);font-size:13px;min-height:18px}
+#bar{position:relative;height:24px}
+#strip{position:absolute;inset:8px 0;background:var(--line);border-radius:3px;overflow:hidden}
+#strip i{position:absolute;top:0;bottom:0;border-left:1px solid var(--panel)}
+#tds i{position:absolute;top:0;width:3px;height:24px;background:var(--ink);pointer-events:none}
+#seek{position:absolute;inset:0;width:100%;height:24px;margin:0;appearance:none;-webkit-appearance:none;background:none;cursor:pointer}
+#seek::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:24px;background:var(--ink);border-radius:3px;border:0}
+#seek::-moz-range-thumb{width:10px;height:24px;background:var(--ink);border-radius:3px;border:0}
+.btns{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.btns svg{width:18px;height:18px;fill:currentColor;display:block;margin:auto}
+#play{background:var(--ink);color:#10201a;border-color:var(--ink)}
+.seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{flex:1 1 0;border:0;border-radius:0;min-height:28px;padding:0 6px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--dim)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:#365645;color:var(--ink);font-weight:600}
+.tz{font-size:13px}
+.tz p{display:flex;justify-content:space-between;margin:0 0 3px;line-height:16px}
+.tz p span{display:flex;gap:3px;align-items:center;color:var(--dim)}
+.tz p i{width:11px;height:11px}
+#log{flex:1;overflow:auto;margin:0;padding:0;list-style:none;font-size:13px;border-top:1px solid var(--line);padding-top:4px;min-height:40px}
+#log li{padding-left:9px;border-left:3px solid var(--c,transparent);color:var(--dim);margin-bottom:2px}
+#log li.now{color:var(--ink)}#log li.td,#log li.to,#log li.big{font-weight:700}
+#log li.to{color:#ff9f86}
+#info{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0}
+#drive{display:flex;flex-wrap:wrap;gap:2px 22px;align-items:baseline;padding:7px 14px;border-bottom:1px solid var(--line);font-size:13px;color:var(--dim)}
+#drive b{color:var(--ink);font:700 16px/1.2 var(--cond)}
+#open{margin-left:auto;padding:0 10px;min-height:26px;font-size:13px;color:var(--ink)}
+#teams{display:grid;grid-template-columns:1fr 1fr;min-height:0}
+.team{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;border-top:3px solid var(--c)}
+.team+.team{border-left:1px solid var(--line)}
+.head{padding:4px 12px 3px;font-size:13px;color:var(--dim)}
+.head div{display:flex;gap:2px 12px;flex-wrap:wrap;align-items:center;line-height:1.3}
+.head h2{margin:0;font:700 17px/1.2 var(--cond);color:var(--ink)}
+.head em{font-style:normal;color:var(--ink)}
+.pip{display:inline-block;width:9px;height:9px;border-radius:50%;border:1.5px solid var(--c);margin-left:3px}.pip.on{background:var(--c)}
+.used{text-decoration:line-through;opacity:.65}
+.lists{display:grid;grid-template-columns:1.25fr 1fr;gap:10px;overflow:auto;padding:0 8px}
+.lists h3{margin:2px 4px 0;font-size:13px;line-height:17px;font-weight:500;color:var(--dim)}
+.pl{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:6px;align-items:center;padding:0 4px;border-radius:4px;line-height:17px;font-size:13px;cursor:default}
+.pl i{font:700 13px/17px var(--cond);text-align:right;color:var(--c)}
+.pl span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl small{font-size:13px;color:var(--dim)}
+.pl .st{white-space:nowrap;color:var(--dim)}
+.pl .ball{display:inline-block;width:12px;height:8px;border-radius:50%;background:var(--ball);border:1px solid #fff;transform:rotate(-20deg);margin-left:4px}
+.pl.act{background:color-mix(in srgb,var(--c) 38%,transparent);box-shadow:inset 4px 0 var(--ink);font-weight:600}
+.pl.tgt{outline:1.5px dashed var(--ink);outline-offset:-1.5px}
+.pl.act small,.pl.tgt small,.pl.act .st,.pl.act i{color:var(--ink)}
+.pl.hl{background:var(--c);color:#0b1712;font-weight:600}.pl.hl *{color:#0b1712}
+.card{padding:3px 12px 5px;font-size:13px;min-height:42px;max-height:42px;overflow:hidden;color:var(--dim);border-top:1px solid var(--line);line-height:17px}
+.card b{color:var(--ink)}
+@media(max-width:1100px){#app{grid-template-rows:auto auto}#field{height:auto}#bottom{grid-template-columns:minmax(0,1fr)}#ctl{border-right:0;border-bottom:1px solid var(--line)}#log{max-height:110px}.lists{overflow:visible}}
+@media(max-width:640px){#teams{grid-template-columns:minmax(0,1fr)}.team+.team{border-left:0}button,.seg button{min-height:44px}}
+#speed button{flex:1 1 auto}
+.tz p{white-space:nowrap}
+</style>
+</head>
+<body>
+<div id="app">
+  <main id="field">
+    <svg id="pitch" role="img" aria-label="Campo da gioco"></svg>
+    <div id="drop">
+      <h1>Apri un replay</h1>
+      <p>Trascina qui un file .bbr di Blood Bowl 3 o sceglilo dal computer. Viene letto nel browser e non parte per nessun server.</p>
+      <div class="row"><button class="main" id="pick">Scegli il file .bbr</button><button id="last" hidden></button></div>
+      <p id="err" role="alert"></p>
+    </div>
+  </main>
+  <div id="bottom">
+    <section id="ctl" aria-label="Controlli del replay">
+      <div id="score"><span id="na"></span><b id="pts">0 – 0</b><span id="nb"></span></div>
+      <div id="when"><span id="turn">Nessun replay aperto</span><span id="pos"></span></div>
+      <div id="bar"><div id="strip"></div><div id="tds"></div><input id="seek" type="range" min="0" max="0" value="0" aria-label="Posizione nel replay"></div>
+      <div class="btns">
+        <button id="pt" title="Turno precedente (Maiusc+←)" aria-label="Turno precedente"><svg viewBox="0 0 24 24"><path d="M4 5h3v14H4zM20 5v14L8 12z"/></svg></button>
+        <button id="ps" title="Passo indietro (←)" aria-label="Passo indietro"><svg viewBox="0 0 24 24"><path d="M17 5v14L6 12z"/></svg></button>
+        <button id="play" title="Riproduci o pausa (spazio)" aria-label="Riproduci"></button>
+        <button id="ns" title="Passo avanti (→)" aria-label="Passo avanti"><svg viewBox="0 0 24 24"><path d="M7 5v14l11-7z"/></svg></button>
+        <button id="nt" title="Turno successivo (Maiusc+→)" aria-label="Turno successivo"><svg viewBox="0 0 24 24"><path d="M17 5h3v14h-3zM4 5v14l12-7z"/></svg></button>
+      </div>
+      <div class="seg" id="speed" role="group" aria-label="Velocità"><button data-v="0">Passo-passo</button><button data-v="1">Normale</button><button data-v="2">x2</button></div>
+      <div id="drives" class="seg" role="group" aria-label="Vai all'inizio del drive"></div>
+      <div class="tz"><p><b id="tzl">Zone di marcatura</b><span id="ramp"></span></p><div class="seg" id="tz" role="group" aria-labelledby="tzl"><button data-v="0">Nessuna</button><button data-v="1">Squadra 1</button><button data-v="2">Squadra 2</button><button data-v="3">Entrambe</button></div></div>
+      <ol id="log" aria-label="Eventi"></ol>
+    </section>
+    <section id="info" aria-label="Squadre">
+      <div id="drive"><span id="dinfo">Evento del drive, meteo e squadre compaiono qui.</span><button id="open">Apri replay</button></div>
+      <div id="teams"></div>
+    </section>
+  </div>
+</div>
+<input type="file" id="file" accept=".bbr" hidden>
+<script>
+"use strict";
+// Codici numerici dei replay BB3. Razze e posizioni: solo quelle verificate sui replay reali;
+// per le altre il viewer mostra il codice. Per aggiungerne basta una riga qui.
+const DIZ = {
+ "skills": {
+  "1": "Strip Ball",
+  "6": "Catch",
+  "7": "Dodge",
+  "8": "Sprint",
+  "10": "Foul Appearance",
+  "11": "Leap",
+  "12": "Extra Arms",
+  "13": "Mighty Blow (+1)",
+  "14": "Leader",
+  "15": "Horns",
+  "16": "Two Heads",
+  "17": "Stand Firm",
+  "18": "Always Hungry",
+  "19": "Regeneration",
+  "20": "Take Root",
+  "21": "Accurate",
+  "22": "Break Tackle",
+  "23": "Sneaky Git",
+  "25": "Chainsaw",
+  "26": "Dauntless",
+  "27": "Dirty Player (+1)",
+  "28": "Diving Catch",
+  "29": "Dump-off",
+  "30": "Block",
+  "31": "Bone Head",
+  "32": "Very Long Legs",
+  "33": "Disturbing Presence",
+  "34": "Diving Tackle",
+  "35": "Fend",
+  "36": "Frenzy",
+  "37": "Grab",
+  "38": "Guard",
+  "39": "Hail Mary Pass",
+  "40": "Juggernaut",
+  "41": "Jump Up",
+  "44": "Loner (4+)",
+  "45": "Nerves of Steel",
+  "46": "No Hands",
+  "47": "Pass",
+  "49": "Prehensile Tail",
+  "50": "Pro",
+  "51": "Really Stupid",
+  "52": "Right Stuff",
+  "53": "Safe Pass",
+  "54": "Secret Weapon",
+  "55": "Shadowing",
+  "56": "Sidestep",
+  "57": "Tackle",
+  "58": "Strong Arm",
+  "59": "Stunty",
+  "60": "Sure Feet",
+  "61": "Sure Hands",
+  "63": "Thick Skull",
+  "64": "Throw Team-mate",
+  "67": "Unchannelled Fury",
+  "68": "Wrestle",
+  "69": "Tentacles",
+  "70": "Multiple Block",
+  "71": "Kick",
+  "74": "Big Hand",
+  "75": "Claws",
+  "76": "Ball & Chain",
+  "77": "Stab",
+  "78": "Hypnotic Gaze",
+  "80": "Bombardier",
+  "81": "Decay",
+  "83": "Titchy",
+  "84": "Animal Savagery",
+  "86": "Animosity (all team-mates)",
+  "87": "Timmm-ber!",
+  "88": "Cannoneer",
+  "89": "Pogo Stick",
+  "90": "Defensive",
+  "91": "Arm Bar",
+  "92": "Iron Hard Skin",
+  "93": "Running Pass",
+  "94": "Cloud Burster",
+  "95": "Projectile Vomit",
+  "96": "Brawler",
+  "97": "On the Ball",
+  "98": "Animosity (all Dwarf and Halfling team-mates)",
+  "99": "Animosity (all Dwarf and Human team-mates)",
+  "100": "Animosity (Orc Linemen)",
+  "101": "Animosity (Big Un Blockers)",
+  "102": "Animosity (Underworld Goblin Linemen)",
+  "1001": "Blood Greed",
+  "1005": "Fumblerooskie",
+  "1007": "Kick Team-mate",
+  "1008": "Loner (3+)",
+  "1009": "Mighty Blow (+2)",
+  "1010": "Monstrous Mouth",
+  "1012": "Pile Driver",
+  "1015": "Safe Pair of Hands",
+  "1016": "Swarming",
+  "1017": "Swoop",
+  "1018": "Loner (2+)",
+  "1020": "Plague Ridden",
+  "1021": "Dirty Player (+2)",
+  "1022": "Loner (5+)"
+ },
+ "positions": {
+  "1078": "Rat Ogre",
+  "1079": "Blitzer",
+  "1080": "Gutter Runner",
+  "1081": "Lineman",
+  "1082": "Thrower",
+  "15": "Bloodborn Marauder Lineman",
+  "16": "Khorngor",
+  "17": "Bloodseeker",
+  "1000": "Black Orc",
+  "1001": "Goblin Bruiser",
+  "1002": "Trained Troll"
+ },
+ "races": {
+  "3": "Skaven",
+  "23": "Khorne",
+  "1000": "Black Orc"
+ },
+ "cards": {
+  "3": "Friendly Fans",
+  "5": "Sprinkler Malfunction",
+  "6": "Johnny Waterboy",
+  "7": "Heckler",
+  "8": "Rowdy Fans",
+  "9": "Everyone's an Expert",
+  "12": "Experimental Footgear",
+  "13": "The Protege",
+  "14": "Bad Burger",
+  "15": "Assassination Attempt",
+  "16": "For Whom the Bell Tolls",
+  "17": "Warpstone Dust",
+  "18": "Rat Race",
+  "19": "The Musk of Fear",
+  "21": "Shamanic Juju",
+  "26": "Stubborn Determination",
+  "31": "Bad Habits",
+  "44": "Steelhelm's Sporting Tonic",
+  "52": "Fungus Brew",
+  "56": "Martial Training",
+  "71": "Whispered Secrets",
+  "73": "Sideline Interference",
+  "82": "Pre-match Espionage",
+  "85": "Hidden Blade",
+  "89": "Spectacular Catch",
+  "97": "Burst of Speed",
+  "140": "All-out Blitz",
+  "252": "Weather Mage",
+  "253": "Fireball",
+  "254": "Zap"
+ },
+ "casualty": {
+  "0": "No casualty",
+  "1": "Badly hurt",
+  "2": "Seriously hurt",
+  "3": "Serious injury",
+  "4": "Lasting injury",
+  "5": "Smashed knee (-1 MA)",
+  "6": "Head injury (-1 AV)",
+  "7": "Broken arm (-1 PA)",
+  "8": "Neck injury (-1 AG)",
+  "9": "Dislocated shoulder (-1 ST)",
+  "10": "Dead"
+ }
+};
+DIZ.kickoff = ["Get the Ref", "Time-out", "Solid Defence", "High Kick", "Cheering Fans", "Brilliant Coaching",
+  "Changing Weather", "Quick Snap", "Blitz", "Officious Ref", "Pitch Invasion"]; // codice = 2D6 - 2
+DIZ.kickoffInfo = ["Una bustarella a testa", "Il segnaturno si sposta di uno", "Chi calcia risistema alcuni giocatori",
+  "Chi riceve porta un giocatore sotto la palla", "Preghiera a Nuffle a chi vince il tiro", "Reroll extra per il drive a chi vince il tiro",
+  "Si ritira il meteo", "Chi riceve muove alcuni giocatori di una casella", "Chi calcia gioca un turno extra",
+  "Un giocatore a caso rischia l'arbitro", "Giocatori a caso storditi dai tifosi"];
+DIZ.weather = (s) => s === 2 ? "Caldo torrido" : s === 3 ? "Molto soleggiato" : s <= 10 ? "Tempo perfetto" : s === 11 ? "Pioggia battente" : "Bufera";
+// tabella Prayers to Nuffle (D16)
+DIZ.prayers = ["", "Treacherous Trapdoor", "Friends with the Ref", "Stiletto", "Iron Man", "Knuckle Dusters", "Bad Habits", "Greasy Cleats",
+  "Blessed Statue of Nuffle", "Moles under the Pitch", "Perfect Passing", "Fan Interaction", "Necessary Violence", "Fouling Frenzy",
+  "Throw a Rock", "Under Scrutiny", "Intensive Training"];
+// 8 e 11 verificati sui replay; gli altri dedotti da costo e massimo acquistabile
+DIZ.inducements = { 1: "Bloodweiser Keg", 2: "Bustarella", 3: "Allenamento extra", 4: "Halfling Master Chef", 5: "Apotecario itinerante",
+  6: "Mercenario", 7: "Star Player", 8: "Mago", 11: "Cheerleader temporanea", 12: "Vice allenatore", 15: "Arbitro di parte" };
+DIZ.rolls = { 1: "GFI", 2: "Dodge", 4: "Raccolta", 5: "Passaggio", 6: "Intercetto", 7: "Presa", 8: "Scatter", 9: "Rimessa", 10: "Armatura",
+  13: "Risveglio KO", 15: "Pro", 16: "Tentacles", 20: "Alzarsi", 21: "Bustarella", 25: "Rimbalzo", 26: "Deviazione calcio", 29: "Salto", 30: "Protesta con l'arbitro",
+  31: "Dauntless", 32: "Jump Up", 33: "Bone Head", 34: "Really Stupid", 35: "Unchannelled Fury", 36: "Animal Savagery", 37: "Foul Appearance",
+  41: "Lancio compagno", 42: "Atterraggio", 43: "Always Hungry", 46: "Regeneration", 48: "Palla di fuoco", 49: "Fulmine", 57: "Brawler",
+  66: "Hypnotic Gaze", 67: "Chainsaw", 68: "Take Root", 71: "Loner", 73: "Shadowing", 74: "Animosity", 88: "Bomba", 96: "Bloodlust" };
+DIZ.actions = { 1: "muove", 2: "blocca", 3: "fa blitz", 4: "azione di passaggio", 5: "azione di hand-off", 6: "va al fallo", 7: "lancia un compagno" };
+DIZ.blockDie = ["teschio", "both down", "spinta", "stumble", "pow"];
+DIZ.block = ["attaccante a terra", "entrambi a terra", "entrambi a terra (Wrestle)", "entrambi in piedi", "spinto", "difensore a terra", "spinto e a terra"];
+DIZ.injury = ["stordito", "in riserva", "KO", "ferito (Badly Hurt)", "infortunio"];
+</script>
+<script>
+"use strict";
+// .bbr -> base64 -> zlib -> XML -> { teams, players, frames, turns }. Tutto nel browser, nessuna libreria.
+const Parser = (() => {
+  const kid = (e, t) => { if (e) for (let c = e.firstElementChild; c; c = c.nextElementSibling) if (c.localName === t) return c; return null; };
+  const kids = (e, t) => e ? [...e.children].filter((c) => !t || c.localName === t) : [];
+  const at = (e, path) => path.split("/").reduce(kid, e);
+  // i campi a zero sono omessi dal gioco: il default 0 è il valore vero, non un ripiego
+  const num = (e, path, d = 0) => { const v = at(e, path)?.textContent.trim(); return v ? Number(v) : d; };
+  const bytes = (s) => Uint8Array.from(atob(s.replace(/\s+/g, "")), (c) => c.charCodeAt(0));
+  const b64 = (s) => { try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes(s || "")); } catch { return s || ""; } };
+  const xml = (s) => { const d = new DOMParser().parseFromString(s, "text/xml"); return d.querySelector("parsererror") ? null : d.documentElement; };
+  const message = (e) => { // MessageData: XML con uno o più strati di base64
+    let s = kid(e, "MessageData")?.textContent || "";
+    for (let i = 0; i < 3; i++) { s = b64(s); if (s.startsWith("<")) return xml(s); }
+    return null;
+  };
+  const dice = (e) => kids(kid(e, "Dice"), "Die").map((d) => num(d, "Value"));
+
+  async function decode(buffer) {
+    let raw;
+    try { raw = bytes(new TextDecoder().decode(buffer)); } catch { throw new Error("Il file non è un replay .bbr di Blood Bowl 3."); }
+    if (typeof DecompressionStream === "undefined") throw new Error("Questo browser è troppo vecchio: serve Chrome 80, Safari 16.4 o Firefox 113.");
+    let text;
+    try { text = await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate"))).text(); }
+    catch { throw new Error("Il replay è incompleto o danneggiato."); }
+    const root = xml(text);
+    if (root?.localName !== "Replay") throw new Error("Il file si apre, ma non contiene un replay.");
+    return build(root);
+  }
+
+  function readPlayer(d, id, team) {
+    const st = {};
+    for (const c of kids(kid(d, "Characteristics"))) st[["MA", "ST", "AG", "PA", "AV"][num(c, "Characteristic")]] = num(c, "Value");
+    const type = num(d, "IdPlayerTypes"), raw = b64(kid(d, "Name")?.textContent);
+    const name = raw.replace(/^name_sp_/, "").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase());
+    return { id, team, name: name || `Giocatore ${num(d, "Number")}`, number: num(d, "Number"), pos: DIZ.positions[type] || `ruolo cod. ${type}`,
+      st, journeyman: num(d, "Contract") === 1,
+      skills: [...kids(kid(d, "InnateSkills")), ...kids(kid(d, "AcquiredSkills"))].map((x) => DIZ.skills[x.textContent] || `skill cod. ${x.textContent}`) };
+  }
+
+  function build(root) {
+    const steps = kids(root, "ReplayStep"), players = {}, teams = [];
+    const infos = root.getElementsByTagName("GamersInfos")[0];
+    for (const g of kids(infos, "GamerInfos")) {
+      const r = kid(g, "Roster");
+      teams[num(g, "Slot")] = { coach: b64(kid(g, "Name")?.textContent), name: b64(kid(r, "Name")?.textContent) };
+    }
+    const states = steps.map((s) => kid(s, "BoardState"));
+    for (const bs of states) kids(kid(bs, "ListTeams")).forEach((t, ti) => {
+      for (const p of kids(kid(t, "ListPitchPlayers"))) { const d = kid(p, "Data"), id = num(p, "Id"); if (d && !players[id]) players[id] = readPlayer(d, id, ti); }
+    });
+    kids(kid(states.find(Boolean), "ListTeams")).forEach((t, ti) => {
+      const race = num(t, "Data/IdRace");
+      teams[ti] = { name: `Squadra ${ti + 1}`, coach: "", ...teams[ti], race: DIZ.races[race] || `razza cod. ${race}`, rerolls: num(t, "Data/Reroll"), apo: num(t, "Data/Apothecary") };
+    });
+    const who = (id) => players[id]?.name || "?";
+    const frames = [], turns = [], prayers = {};
+    let drive = 1, kickoff = null, kickSeen = false, prevPhase = null, asked = "", pending = [], paths = {}, roles = {}, sig = "", key = "";
+    const drives = [];
+
+    steps.forEach((step, si) => {
+      const say = (t, pid, kind) => pending.push({ t, team: players[pid]?.team ?? -1, kind });
+      // ruoli del passo: "act" = agisce, "tgt" = subisce o riceve; chi agisce resta tale anche se poi cade
+      const role = (id, r) => { if (players[id] && roles[id] !== "act") roles[id] = r; };
+      const roll = (m, pid, extra = "") => {
+        const type = num(m, "RollType"), out = num(m, "Outcome", 0), d = dice(m);
+        if (!d.length) return;
+        const label = DIZ.rolls[type] || `Tiro cod. ${type}`;
+        if (out > 1) return say(`${label}: ${d.join(", ")}`, pid);
+        const need = num(m, "Difficulty") || num(m, "Requirement");
+        if (type === 10) return say(`Armatura di ${who(pid)} ${need}+: ${d.join("+")} ${out ? "rotta" : "tiene"}`, pid);
+        const same = `${pid}|${type}|${d}|${out}`; // reroll offerto e rifiutato: il gioco ripete lo stesso tiro
+        if (extra === null) asked = same; else { const dup = asked === same; asked = ""; if (dup) return; }
+        say(`${who(pid)}, ${label}${need ? ` ${need}+` : ""}: ${d.join(", ")} ${out ? "riuscito" : "fallito"}${extra || ""}`, pid, out ? "" : "ko");
+      };
+      for (const ev of kids(step)) switch (ev.localName) {
+        case "EventExecuteSequence":
+          for (const sr of kids(kid(ev, "Sequence"), "StepResult")) {
+            const s = message(kid(sr, "Step"));
+            const damage = s?.localName === "DamageStep", pid = num(s, damage ? "TargetId" : "PlayerId", -1), type = num(s, "StepType");
+            // 4 presa, 19 palla di fuoco, 20 fulmine, 26 tentacoli, 27 shadowing, 29 intercetto, 33 esplosione: non è chi si è attivato
+            role(pid, damage || [4, 19, 20, 26, 27, 29, 33].includes(type) ? "tgt" : "act");
+            if (!damage && num(s, "TargetId", -1) !== pid) role(num(s, "TargetId", -1), "tgt");
+            const cell = (t) => [num(s, `${t}/X`), num(s, `${t}/Y`)];
+            for (const sm of kids(kid(sr, "Results"), "StringMessage")) {
+              const m = message(sm);
+              switch (m?.localName) {
+                case "ResultUseAction": say(`${who(pid)} ${DIZ.actions[num(m, "Action")] || "si attiva"}`, pid, "act"); break;
+                case "ResultMoveOutcome": if (num(m, "Moved") && type === 1) (paths[pid] ||= [cell("CellFrom")]).push(cell("CellTo")); break;
+                case "ResultRoll": roll(m, pid, num(m, "Status") === 2 ? " (ritirato)" : ""); break;
+                case "QuestionTeamRerollUsage": { const r = kid(m, "RollInfos"); if (r && num(r, "RollType") !== 3) roll(r, pid, null); break; }
+                case "ResultTeamRerollUsage": if (num(m, "Used")) { asked = ""; say("Reroll di squadra", pid, "rr"); } break;
+                case "ResultBlockRoll": say(`Dado blocco: ${DIZ.blockDie[num(m, "Die/Value")] || "?"}`, pid); break;
+                case "ResultBlockOutcome": say(`${who(num(m, "AttackerId"))} blocca ${who(num(m, "DefenderId"))}: ${DIZ.block[num(m, "Outcome")] || "?"}`, num(m, "AttackerId")); break;
+                case "ResultPushBack": role(num(m, "PushedPlayerId", -1), "tgt"); break;
+                case "ResultInjuryRoll": say(`${who(pid)}: ${DIZ.injury[num(m, "Outcome")] || "?"} (${dice(m).join("+")})`, pid, "ko"); break;
+                case "ResultCasualtyRoll": say(`${who(pid)}, infortunio D16 ${dice(m)[0]}: ${DIZ.casualty[num(m, "Outcome")] || "?"}`, pid, "ko"); break;
+                case "ResultPlayerSentOff": say(`${who(num(m, "PlayerId"))} espulso`, num(m, "PlayerId"), "ko"); break;
+                case "ResultApothecary": if (num(m, "ApothecaryUsed")) say(`Apotecario per ${who(pid)}`, pid, "rr"); break;
+                case "ResultTouchBack": say("Touchback", -1); break;
+              }
+            }
+          }
+          break;
+        case "EventKickOffTable": kickoff = { id: num(ev, "Event"), dice: dice(ev) }; kickSeen = true;
+          say(`Kick-off: ${DIZ.kickoff[kickoff.id] || "?"} (${kickoff.dice.join("+")})`, -1, "big"); break;
+        case "EventPrayerTable": { const n = dice(ev)[0], t = num(ev, "TeamId"); prayers[num(ev, "Prayer")] = DIZ.prayers[n];
+          pending.push({ t: `Preghiera a Nuffle: ${DIZ.prayers[n] || n}`, team: t }); break; }
+        case "EventUseSpecialCard": say(`Carta giocata: ${DIZ.cards[num(ev, "CardId")] || "cod. " + num(ev, "CardId")}`, -1, "rr"); break;
+        case "EventSetupMovePitchPlayer": case "EventQuickSnapMove": role(num(ev, "PlayerId", -1), "act"); break;
+        case "EventHighKick": role(num(ev, "ReceiverId", -1), "act"); break;
+        case "EventRoll": role(num(ev, "PlayerId", -1), "act"); roll(ev, num(ev, "PlayerId", -1)); break;
+        case "EventTouchdown": say(`TOUCHDOWN di ${who(num(ev, "PlayerId"))}`, num(ev, "PlayerId"), "td"); break;
+        case "EventEndTurn": if (num(ev, "FinishingTurnType") === 0 && num(ev, "Reason") === 2) say("TURNOVER", -1, "to"); break;
+        case "EventMatchEnd": say("Fine partita", -1, "big"); break;
+      }
+      const bs = states[si];
+      if (!bs) return;
+      const phase = num(bs, "CurrentPhase"), active = num(bs, "ActiveTeam"), period = num(bs, "Period"), per = num(bs, "TurnsPerPeriod", 8);
+      if (phase === 3 && prevPhase !== 3) { if (kickSeen) drive++; kickSeen = false; kickoff = null; }
+      prevPhase = phase;
+      const ts = kids(kid(bs, "ListTeams")), pl = [];
+      const tstate = ts.map((t, ti) => {
+        for (const p of kids(kid(t, "ListPitchPlayers"))) {
+          const c = kid(p, "Cell"), status = num(p, "Status"), x = num(c, "X"), y = num(c, "Y"), sit = num(p, "Situation");
+          const on = sit === 0 && x >= 0 && y >= 0;
+          pl.push({ id: num(p, "Id"), team: ti, on, x, y, status, sit, tz: on && status === 0 && num(p, "TackleZone") === 1, can: num(p, "CanAct"),
+            cas: kids(kid(p, "ListCasualties")).map((k) => DIZ.casualty[k.textContent]).filter(Boolean) });
+        }
+        const staff = {}; for (const s of kids(kid(t, "SidelineStaff"))) staff[num(s, "StaffType")] = num(s, "Number");
+        const cards = [];
+        for (const w of kids(kid(t, "Wizards"))) cards.push({ n: "Mago", used: kids(kid(w, "Spells")).some((s) => num(s, "Used")) });
+        for (const s of kids(kid(t, "SpecialCards"))) cards.push({ n: DIZ.cards[num(s, "CardId")] || `Carta cod. ${num(s, "CardId")}`, used: !!num(s, "Used") });
+        for (const s of kids(kid(t, "ListInducements"))) { const c = num(s, "Category"), q = num(s, "Number"); if (!(c === 8 && cards.length))
+          cards.push({ n: (DIZ.inducements[c] || `Inducement cod. ${c}`) + (q > 1 ? ` ×${q}` : ""), used: q === 0 }); }
+        for (const s of kids(kid(t, "ActivePrayers"))) cards.push({ n: prayers[s.textContent] || `Preghiera cod. ${s.textContent}`, prayer: true });
+        return { turn: num(t, "GameTurn"), score: num(t, "Touchdown"), rr: num(t, "RerollNumber"), ff: num(t, "FanFactor"), tv: num(t, "CurrentTeamValue"), staff, cards };
+      });
+      const b = kid(bs, "Ball"), bx = num(b, "Cell/X"), by = num(b, "Cell/Y");
+      const ball = bx >= 0 && by >= 0 ? { x: bx, y: by, by: num(b, "IsHeld") ? num(b, "Carrier", -1) : -1 } : null;
+      const w = kids(kid(bs, "LastWeatherRoll"), "Die").reduce((a, d) => a + num(d, "Value"), 0);
+      const now = JSON.stringify([pl, ball, tstate, active, phase]);
+      if (now === sig && !pending.length) return;
+      sig = now;
+      const f = { phase, active, half: period + 1, turn: Math.min(per, Math.max(0, tstate[active].turn - period * per)), drive, kickoff, weather: w ? DIZ.weather(w) : null,
+        teams: tstate, players: pl, ball, events: pending, paths, roles, clock: num(step, "Clock") };
+      const k = phase === 5 && tstate[active].turn ? `${drive}|${active}|${tstate[active].turn}` : phase === 3 || phase === 4 ? `${drive}|setup` : key;
+      if (k !== key) { key = k; turns.push({ frame: frames.length, team: phase === 5 ? active : -1 }); }
+      if (!drives[drive - 1]) drives[drive - 1] = { frame: frames.length, half: period + 1, score: tstate.map((t) => t.score) };
+      const dr = drives[drive - 1];
+      if (phase === 4 && !dr.ready) { dr.ready = true; dr.frame = frames.length; } // schieramenti completi, subito prima del kick-off
+      if (kickoff) dr.kickoff = kickoff.id;
+      frames.push(f); pending = []; paths = {}; roles = {};
+    });
+    if (!frames.length) throw new Error("Il replay non contiene stati del campo.");
+    return { teams, players, frames, turns, drives, date: kid(root, "Date")?.textContent || "" };
+  }
+  return { decode };
+})();
+</script>
+<script>
+"use strict";
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const W = 26, H = 15, COL = ["var(--a)", "var(--b)"], DARK = ["#a8361b", "#1f6cab"];
+const OP = [0, .4, .6, .8, .97]; // intensità per numero di giocatori che coprono la casella (4 = 4 o più)
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const store = { get(k, d) { try { return localStorage.getItem("bb3v." + k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem("bb3v." + k, v); } catch { /* modalità privata */ } } };
+let R = null, cur = 0, playing = false, speed = Math.min(2, +store.get("speed", 1)), tz = +store.get("tz", 0), hot = null, anim = null, timer = 0;
+let cw = 50, ch = 30, top = 14, toks = {}, L = {};
+const px = (x) => (x + .5) * cw, py = (y) => top + (y + .5) * ch;
+
+// ---------- campo: vista inclinata, così riempie la larghezza lasciando spazio ai pannelli ----------
+function layout() {
+  const box = $("field"), wide = innerWidth > 1100, w = Math.max(700, box.clientWidth);
+  cw = w / W;
+  ch = wide ? Math.max(cw * .45, Math.min(cw, (innerHeight - $("bottom").offsetHeight - top - 4) / H)) : cw * .7;
+  const h = top + ch * H + 4, s = $("pitch");
+  s.setAttribute("width", w); s.setAttribute("height", h); s.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  box.style.minHeight = h + "px";
+  const y = (n) => top + n * ch, r = (x, yy, a, b, c, o = 1) => `<rect x="${x * cw}" y="${y(yy)}" width="${a * cw}" height="${b * ch}" fill="${c}" opacity="${o}"/>`;
+  let g = r(0, 0, W, H, "#345740");
+  for (let i = 1; i < 25; i += 2) g += r(i, 0, 1, H, "#3a6047");
+  g += r(0, 0, 1, H, COL[0], .28) + r(25, 0, 1, H, COL[1], .28);
+  let d = "";
+  for (let x = 0; x <= W; x++) d += `M${x * cw} ${top}V${y(H)}`;
+  for (let k = 0; k <= H; k++) d += `M0 ${y(k)}H${w}`;
+  g += `<path d="${d}" stroke="#0f1f19" stroke-opacity=".32" fill="none"/>`;
+  const grid = `<path d="${d}" stroke="#0f1f19" stroke-opacity=".32" fill="none" pointer-events="none"/>`;
+  g += `<path d="M${cw} ${top}V${y(H)}M${25 * cw} ${top}V${y(H)}M${13 * cw} ${top}V${y(H)}" stroke="#f1f5ec" stroke-width="2.5" opacity=".8"/>`;
+  g += `<path d="M${cw} ${y(4)}H${25 * cw}M${cw} ${y(11)}H${25 * cw}" stroke="#f1f5ec" stroke-width="2" stroke-dasharray="${cw * .3} ${cw * .3}" opacity=".6"/>`;
+  s.innerHTML = `<g>${g}</g><g id="gz"></g>${grid}<g id="gt"></g><g id="gb"></g>`;
+  L = { z: $("gz"), t: $("gt"), b: $("gb") }; toks = {};
+  if (R) { stop(); draw(); }
+}
+
+function tokenSvg(p) {
+  const i = R.players[p.id], big = i.st.ST >= 5, rx = cw * (big ? .43 : .36), ry = Math.min(rx, rx * (ch / cw) * 1.12), up = p.status === 0;
+  const h = up ? Math.min(ch * .3, 11) * (big ? 1.3 : 1) : 2, c = COL[p.team], dk = DARK[p.team], fs = Math.min(ry * 1.45, 21);
+  const done = p.status === 0 && !p.can && R.frames[cur].phase === 5 && R.frames[cur].active === p.team;
+  return `<ellipse class="ring" cy="1" rx="${rx + 6}" ry="${ry + 5}" fill="#f1f5ec55" stroke="#fff" stroke-width="3"/>
+    <ellipse cx="3" cy="4" rx="${rx}" ry="${ry}" fill="#000" opacity=".35"/>
+    <path d="M${-rx} ${-h}V0A${rx} ${ry} 0 0 0 ${rx} 0V${-h}Z" fill="${dk}"/>
+    <ellipse cy="${-h}" rx="${rx}" ry="${ry}" fill="${up ? (done ? `color-mix(in srgb, ${c} 62%, #22382c)` : c) : dk}" stroke="${up ? "#fff" : c}" stroke-opacity="${up ? .75 : 1}" stroke-width="1.5" ${up ? "" : 'stroke-dasharray="4 3"'}/>
+    <text y="${-h + .5}" font-size="${fs}" fill="${up ? "#0b1712" : "#fff"}" opacity="${up ? 1 : .85}">${i.number}</text>`
+    + (p.status > 1 ? `<text x="${rx * .8}" y="${-ry - 1}" font-size="${fs * 1.1}" fill="#ffe08a">✶</text>` : "")
+    + (up && !p.tz ? `<text x="${rx * .8}" y="${-ry - h}" font-size="${fs}" fill="#fff">?</text>` : "");
+}
+function place(id, x, y) { toks[id]?.setAttribute("transform", `translate(${px(x)} ${py(y)})`); }
+function ballAt(x, y, held) {
+  const rx = Math.max(6, cw * .15);
+  L.b.innerHTML = `<g pointer-events="none" transform="translate(${px(x) + (held ? cw * .27 : 0)} ${py(y) - (held ? ch * .42 : 0)}) rotate(-20)"><ellipse rx="${rx}" ry="${rx * .64}" fill="var(--ball)" stroke="#fff" stroke-width="1.6"/><path d="M${-rx * .45} 0H${rx * .45}" stroke="#fff" stroke-width="1.6"/></g>`;
+}
+function zones(f) {
+  const n = [{}, {}];
+  for (const p of f.players) if (p.tz) for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) {
+    const x = p.x + a, y = p.y + b; if ((a || b) && x >= 0 && y >= 0 && x < W && y < H) n[p.team][y * W + x] = (n[p.team][y * W + x] || 0) + 1;
+  }
+  return n;
+}
+function drawZones(f) {
+  const n = zones(f), on = [tz & 1, tz & 2], op = OP;
+  let s = "";
+  for (let k = 0; k < W * H; k++) {
+    const v = [0, 1].map((t) => on[t] ? n[t][k] || 0 : 0), x = (k % W) * cw, y = top + Math.floor(k / W) * ch, both = v[0] && v[1];
+    v.forEach((q, t) => {
+      if (!q) return;
+      // casella contesa: divisa in diagonale, ogni metà con la propria intensità
+      const d = !both ? `M${x} ${y}h${cw}v${ch}h${-cw}z` : t ? `M${x + cw} ${y}v${ch}h${-cw}z` : `M${x} ${y}h${cw}L${x} ${y + ch}z`;
+      s += `<path d="${d}" fill="${COL[t]}" opacity="${op[Math.min(4, q)]}"/>`;
+      if (q > 1) s += `<text class="tzn" x="${x + (t ? cw - 7 : 7)}" y="${y + (t ? ch - 7 : 8)}">${q}</text>`;
+    });
+  }
+  L.z.innerHTML = s;
+}
+
+// ---------- disegno di un passo ----------
+function drawBoard(f) {
+  const on = f.players.filter((p) => p.on).sort((a, b) => a.y - b.y || a.x - b.x), seen = new Set();
+  let prev = null;
+  for (const p of on) {
+    seen.add(String(p.id));
+    let g = toks[p.id];
+    if (!g) { g = toks[p.id] = document.createElementNS("http://www.w3.org/2000/svg", "g"); g.dataset.id = p.id; }
+    const html = tokenSvg(p); if (g._h !== html) { g.innerHTML = html; g._h = html; }
+    g.setAttribute("class", "tok" + (hot === p.id ? " hl" : "")); place(p.id, p.x, p.y);
+    const next = prev ? prev.nextSibling : L.t.firstChild; if (next !== g) L.t.insertBefore(g, next); prev = g;
+  }
+  for (const id in toks) if (!seen.has(id)) { toks[id].remove(); delete toks[id]; }
+  if (f.ball) ballAt(f.ball.x, f.ball.y, f.ball.by >= 0); else L.b.innerHTML = "";
+  drawZones(f);
+}
+const PHASE = { 1: "Inducement", 2: "Pre-partita", 3: "Schieramento", 4: "Kick-off", 6: "Fine partita", 7: "Carta speciale", 10: "Quick Snap", 11: "Blitz al kick-off" };
+function row(p, f) {
+  const i = R.players[p.id], st = p.on ? (p.status === 1 ? "a terra" : p.status === 2 ? "stordito" : p.status > 2 ? "fuori" : p.tz ? "" : "senza TZ") : p.cas.length ? p.cas[p.cas.length - 1].replace(/^.*\((.*)\)$/, "$1") : "";
+  return `<div class="pl${hot === p.id ? " hl" : ""}" data-id="${p.id}"><i>${i.number}</i><span title="${esc(i.name)}">${esc(i.name)} <small>${esc(i.pos)}</small></span><span class="st">${esc(st)}${f.ball?.by === p.id ? '<b class="ball" title="Ha la palla"></b>' : ""}</span></div>`;
+}
+function drawTeams(f) {
+  $("teams").innerHTML = R.teams.map((t, ti) => {
+    const s = f.teams[ti], mine = f.players.filter((p) => p.team === ti).sort((a, b) => R.players[a.id].number - R.players[b.id].number);
+    const group = (n, l) => l.length ? `<h3>${n} (${l.length})</h3>${l.map((p) => row(p, f)).join("")}` : "";
+    const off = mine.filter((p) => !p.on), max = Math.max(t.rerolls, s.rr);
+    const extra = s.cards.map((c) => `<em class="${c.used ? "used" : ""}">${esc(c.n)}</em>`).join(", ");
+    const staff = [t.apo ? `<em class="${s.staff[2] ? "" : "used"}">Apotecario</em>` : "", s.staff[0] ? `Vice <em>${s.staff[0]}</em>` : "", s.staff[1] ? `Cheerleader <em>${s.staff[1]}</em>` : ""].filter(Boolean).join(" ");
+    return `<section class="team" style="--c:${COL[ti]}"><div class="head"><div><h2>${esc(t.name)}</h2><span>${esc(t.coach)}, ${esc(t.race)}</span><span>TV <em>${s.tv / 1000}k</em></span></div>
+      <div><span>Reroll <em>${s.rr}</em>${Array.from({ length: max }, (_, k) => `<b class="pip${k < s.rr ? " on" : ""}"></b>`).join("")}</span><span>Fan factor <em>${s.ff}</em></span>${staff ? `<span>${staff}</span>` : ""}<span>Inducement: ${extra || "nessuno"}</span></div></div>
+      <div class="lists"><div>${group("In campo", mine.filter((p) => p.on)) || "<h3>Nessuno in campo</h3>"}</div><div>${group("Panchina", off.filter((p) => p.sit === 1)) || "<h3>Panchina vuota</h3>"}${group("KO", off.filter((p) => p.sit === 2))}${group("Infortunati", off.filter((p) => p.sit === 4))}${group("Espulsi", off.filter((p) => p.sit === 5))}${group("Altri fuori", off.filter((p) => ![1, 2, 4, 5].includes(p.sit)))}</div></div>
+      <div class="card" data-t="${ti}"></div></section>`;
+  }).join("");
+  mark(f); drawCard();
+}
+function reveal(r) {
+  const box = r?.closest(".lists"); if (!box) return;
+  const a = r.getBoundingClientRect(), b = box.getBoundingClientRect();
+  if (a.top < b.top) box.scrollTop -= b.top - a.top; else if (a.bottom > b.bottom) box.scrollTop += a.bottom - b.bottom;
+}
+function mark(f) { // chi agisce e chi subisce nel passo
+  for (const e of document.querySelectorAll(".pl")) for (const r of ["act", "tgt"]) e.classList.toggle(r, f.roles[e.dataset.id] === r);
+  for (const e of document.querySelectorAll(".pl.tgt,.pl.act")) reveal(e);
+}
+function drawCard() {
+  for (const c of document.querySelectorAll(".card")) {
+    const p = hot != null && R.players[hot]?.team === +c.dataset.t ? R.players[hot] : null;
+    if (!p) { c.textContent = "Passa il mouse su un giocatore per valori e skill. Riga piena: agisce. Riga tratteggiata: subisce o riceve."; continue; }
+    const q = (k) => p.st[k] ? p.st[k] + "+" : "–";
+    c.innerHTML = `<b>${p.number} ${esc(p.name)}</b> MA ${p.st.MA} ST ${p.st.ST} AG ${q("AG")} PA ${q("PA")} AV ${q("AV")}${p.journeyman ? ", journeyman" : ""}<br>${esc(p.skills.join(", ") || "Nessuna skill")}`;
+  }
+}
+function draw() {
+  const f = R.frames[cur], [a, b] = f.teams;
+  drawBoard(f); drawTeams(f);
+  $("pts").textContent = `${a.score} – ${b.score}`;
+  $("turn").textContent = f.phase === 5 && f.turn ? `${f.half > 2 ? "Supplementari" : f.half + "° tempo"}, turno ${f.turn}: ${R.teams[f.active].name}` : PHASE[f.phase] || "Pre-partita";
+  $("pos").textContent = `${cur + 1} / ${R.frames.length}`; $("seek").value = cur;
+  $("dinfo").innerHTML = `Drive ${f.drive}: <b>${f.kickoff ? `${esc(DIZ.kickoff[f.kickoff.id])} (${f.kickoff.dice.reduce((x, y) => x + y, 0)})` : "in attesa del kick-off"}</b>${f.kickoff ? ` ${esc(DIZ.kickoffInfo[f.kickoff.id])}` : ""}${f.weather ? ` &nbsp; Meteo: <b>${esc(f.weather)}</b>` : ""}`;
+  let out = [];
+  for (let i = cur; i >= 0 && out.length < 30; i--) out = R.frames[i].events.map((e) => ({ ...e, now: i === cur })).concat(out);
+  $("log").innerHTML = out.map((e) => `<li class="${e.kind || ""}${e.now ? " now" : ""}" style="--c:${COL[e.team] || "transparent"}">${esc(e.t)}</li>`).join("");
+  $("log").scrollTop = 1e6;
+  [...$("drives").children].forEach((e, i) => e.setAttribute("aria-pressed", String(i + 1 === f.drive)));
+}
+function light(id) {
+  if (id === hot) return; hot = id;
+  for (const e of document.querySelectorAll(".tok,.pl")) e.classList.toggle("hl", +e.dataset.id === id);
+  if (R) drawCard();
+  const r = document.querySelector(".pl.hl"); if (r && !r.matches(":hover")) reveal(r);
+}
+
+// ---------- riproduzione ----------
+const lerp = (pts, k) => {
+  const seg = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1])), tot = seg.reduce((a, b) => a + b, 0);
+  let d = k * tot;
+  for (let i = 0; i < seg.length; i++) { if (d <= seg[i] && seg[i]) { const u = d / seg[i]; return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * u, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * u]; } d -= seg[i]; }
+  return pts[pts.length - 1];
+};
+function stop() { if (anim) cancelAnimationFrame(anim); anim = null; clearTimeout(timer); }
+function show(i) { stop(); cur = Math.max(0, Math.min(R.frames.length - 1, i)); draw(); if (playing) queue(); }
+function advance() { // passo avanti con i movimenti animati lungo il percorso reale
+  stop();
+  if (cur >= R.frames.length - 1) return pause();
+  const a = R.frames[cur], b = R.frames[cur + 1], was = Object.fromEntries(a.players.map((p) => [p.id, p])), run = [];
+  for (const p of b.players) {
+    const o = was[p.id]; if (!o?.on || !p.on || (o.x === p.x && o.y === p.y && !b.paths[p.id])) continue;
+    run.push([p.id, [[o.x, o.y], ...(b.paths[p.id] || []), [p.x, p.y]]]);
+  }
+  const done = () => { anim = null; cur++; draw(); if (playing) queue(); };
+  const cells = Math.max(0, ...run.map((r) => r[1].length - 1)), fly = a.ball && b.ball && (a.ball.by < 0 || b.ball.by !== a.ball.by) && (a.ball.x !== b.ball.x || a.ball.y !== b.ball.y);
+  if (calm.matches || (!run.length && !fly) || b.phase === 3) return done();
+  mark(b);
+  const ms = Math.min(1100, 170 + 110 * Math.max(cells, fly ? 3 : 0)) / (speed || 1), t0 = performance.now();
+  const tick = (t) => {
+    const k = Math.min(1, Math.max(0, (t - t0) / ms)), at = {};
+    for (const [id, pts] of run) { at[id] = lerp(pts, k); place(id, ...at[id]); }
+    if (fly) ballAt(...lerp([[a.ball.x, a.ball.y], [b.ball.x, b.ball.y]], k), false);
+    else if (a.ball?.by >= 0 && at[a.ball.by]) ballAt(...at[a.ball.by], true);
+    if (k < 1) anim = requestAnimationFrame(tick); else done();
+  };
+  anim = requestAnimationFrame(tick);
+}
+function queue() {
+  const f = R.frames[cur], big = f.events.some((e) => ["td", "to", "big"].includes(e.kind));
+  timer = setTimeout(advance, (f.phase === 3 ? 160 : big ? 2200 : f.events.length > 1 ? 1000 : 420) / (speed || 1));
+}
+function icon() { $("play").innerHTML = playing ? '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>'; $("play").setAttribute("aria-label", playing ? "Pausa" : speed ? "Riproduci" : "Passo avanti"); }
+function pause() { playing = false; clearTimeout(timer); icon(); }
+function play() { if (!R) return; if (!speed) return step(1); if (playing) { pause(); return; } if (cur >= R.frames.length - 1) show(0); playing = true; icon(); advance(); }
+function step(d) { if (!R) return; const mid = anim; pause(); if (mid) { stop(); if (d > 0) return show(cur + 1); } if (d > 0) advance(); else show(cur - 1); }
+function turn(d) { if (!R) return; const t = R.turns.map((x) => x.frame), n = d > 0 ? t.find((x) => x > cur) : t.reverse().find((x) => x < cur); show(n ?? (d > 0 ? R.frames.length - 1 : 0)); }
+function seg(id, get, set) {
+  const paint = () => { for (const b of $(id).children) b.setAttribute("aria-pressed", String(+b.dataset.v === get())); };
+  $(id).addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { set(+b.dataset.v); store.set(id, b.dataset.v); paint(); } }); paint();
+}
+
+// ---------- apertura dei file; l'ultimo replay resta nel browser (IndexedDB) ----------
+const db = (mode, fn) => new Promise((ok, no) => {
+  const q = indexedDB.open("bb3-viewer", 1); q.onupgradeneeded = () => q.result.createObjectStore("r"); q.onerror = () => no(q.error);
+  q.onsuccess = () => { const r = fn(q.result.transaction("r", mode).objectStore("r")); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); };
+});
+async function open(name, buffer) {
+  pause(); stop(); $("drop").hidden = false; $("err").textContent = "Leggo il replay…";
+  await new Promise((r) => setTimeout(r, 30));
+  try {
+    const next = await Parser.decode(buffer);
+    R = next; hot = null; cur = R.turns[0]?.frame ?? 0;
+    $("err").textContent = ""; $("drop").hidden = true;
+    $("na").textContent = R.teams[0].name; $("nb").textContent = R.teams[1].name; $("na").style.color = COL[0]; $("nb").style.color = COL[1];
+    [...$("tz").children].slice(1, 3).forEach((b, i) => { b.textContent = R.teams[i].name; b.title = R.teams[i].name; });
+    $("drives").innerHTML = R.drives.map((d, i) => `<button data-f="${d.frame}" title="${d.half}° tempo, ${d.score.join("–")}${d.kickoff != null ? ", " + esc(DIZ.kickoff[d.kickoff]) : ""}">Drive ${i + 1}</button>`).join("");
+    const n = R.frames.length; $("seek").max = n - 1;
+    $("strip").innerHTML = R.turns.map((t, i) => `<i style="left:${t.frame / (n - 1) * 100}%;width:${((R.turns[i + 1]?.frame ?? n) - t.frame) / (n - 1) * 100}%;background:${COL[t.team] || "#6d8375"}"></i>`).join("");
+    $("tds").innerHTML = R.frames.map((f, i) => f.events.some((e) => e.kind === "td") ? `<i style="left:calc(${i / (n - 1) * 100}% - 1px)"></i>` : "").join("");
+    draw();
+    db("readwrite", (s) => s.put({ name, buffer }, "last")).catch(() => {});
+  } catch (e) { console.error(e); $("err").textContent = e.message; }
+}
+const load = async (f) => { if (f) open(f.name, await f.arrayBuffer()); };
+$("pick").onclick = $("open").onclick = () => $("file").click();
+$("file").onchange = (e) => { load(e.target.files[0]); e.target.value = ""; };
+addEventListener("dragover", (e) => { e.preventDefault(); document.body.classList.add("over"); });
+addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("over"); });
+addEventListener("drop", (e) => { e.preventDefault(); document.body.classList.remove("over"); load(e.dataTransfer.files[0]); });
+try { db("readonly", (s) => s.get("last")).then((r) => { if (r && !R) { $("last").hidden = false; $("last").textContent = `Riapri ${r.name}`; $("last").onclick = () => open(r.name, r.buffer); } }).catch(() => {}); } catch { /* senza IndexedDB si riapre a mano */ }
+
+$("play").onclick = play; $("ns").onclick = () => step(1); $("ps").onclick = () => step(-1); $("nt").onclick = () => turn(1); $("pt").onclick = () => turn(-1);
+$("drives").onclick = (e) => { const b = e.target.closest("button"); if (b) show(+b.dataset.f); };
+$("seek").oninput = (e) => R && show(+e.target.value);
+seg("speed", () => speed, (v) => { speed = v; if (!v) pause(); else icon(); });
+seg("tz", () => tz, (v) => { tz = v; if (R) drawZones(R.frames[cur]); });
+const over = (e) => { const t = e.target.closest?.("[data-id]"); light(t ? +t.dataset.id : null); };
+$("pitch").addEventListener("pointerover", over); $("teams").addEventListener("pointerover", over);
+for (const id of ["pitch", "teams"]) $(id).addEventListener("pointerleave", () => light(null));
+addEventListener("keydown", (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === " " && e.target.tagName !== "BUTTON") { e.preventDefault(); play(); }
+  if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); const d = e.key === "ArrowRight" ? 1 : -1; e.shiftKey ? turn(d) : step(d); }
+});
+let lastW = 0, lastH = 0;
+const ro = new ResizeObserver(() => { const w = innerWidth, h = innerHeight; if (w !== lastW || h !== lastH) { lastW = w; lastH = h; $("field").style.minHeight = ""; layout(); } });
+ro.observe(document.documentElement); addEventListener("resize", () => { if (innerWidth !== lastW || innerHeight !== lastH) { lastW = innerWidth; lastH = innerHeight; $("field").style.minHeight = ""; layout(); } });
+$("ramp").innerHTML = "1" + COL.map((c) => OP.slice(1).map((o) => `<i style="background:color-mix(in srgb, ${c} ${o * 100}%, #345740)"></i>`).join("")).join("&nbsp;") + "4+";
+icon(); layout();
+}
+</script>
+</body>
+</html>
