@@ -74,7 +74,7 @@ body.over #field{outline:3px dashed var(--ink);outline-offset:-8px}
 .used{text-decoration:line-through;opacity:.65}
 .lists{display:grid;grid-template-columns:1.25fr 1fr;gap:10px;overflow:auto;padding:0 8px}
 .lists h3{margin:2px 4px 0;font-size:13px;line-height:17px;font-weight:500;color:var(--dim)}
-.pl{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:6px;align-items:center;padding:0 4px;border-radius:4px;line-height:17px;font-size:13px;cursor:default}
+.pl{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:6px;align-items:center;padding:0 4px;border-radius:4px;line-height:17px;font-size:13px;cursor:pointer}
 .pl i{font:700 13px/17px var(--cond);text-align:right;color:var(--c)}
 .pl span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pl small{font-size:13px;color:var(--dim)}
@@ -84,7 +84,7 @@ body.over #field{outline:3px dashed var(--ink);outline-offset:-8px}
 .pl.tgt{outline:1.5px dashed var(--ink);outline-offset:-1.5px}
 .pl.act small,.pl.tgt small,.pl.act .st,.pl.act i{color:var(--ink)}
 .pl.hl{background:var(--c);color:#0b1712;font-weight:600}.pl.hl *{color:#0b1712}
-.card{padding:3px 12px 5px;font-size:13px;min-height:42px;max-height:42px;overflow:hidden;color:var(--dim);border-top:1px solid var(--line);line-height:17px}
+.card{padding:3px 12px 5px;font-size:13px;min-height:60px;max-height:60px;overflow:hidden;color:var(--dim);border-top:1px solid var(--line);line-height:17px}
 .card b{color:var(--ink)}
 @media(max-width:1100px){#app{grid-template-rows:auto auto}#field{height:auto}#bottom{grid-template-columns:minmax(0,1fr)}#ctl{border-right:0;border-bottom:1px solid var(--line)}#log{max-height:110px}.lists{overflow:visible}}
 @media(max-width:640px){#teams{grid-template-columns:minmax(0,1fr)}.team+.team{border-left:0}button,.seg button{min-height:44px}}
@@ -449,6 +449,7 @@ const Parser = (() => {
           const c = kid(p, "Cell"), status = num(p, "Status"), x = num(c, "X"), y = num(c, "Y"), sit = num(p, "Situation");
           const on = sit === 0 && x >= 0 && y >= 0;
           pl.push({ id: num(p, "Id"), team: ti, on, x, y, status, sit, tz: on && status === 0 && num(p, "TackleZone") === 1, can: num(p, "CanAct"),
+            mp: num(p, "MovePoint"), gfi: num(p, "Gfi"), action: num(p, "SequenceType"), // movimento e GFI rimasti (chi è a terra ha già pagato il rialzarsi)
             cas: kids(kid(p, "ListCasualties")).map((k) => DIZ.casualty[k.textContent]).filter(Boolean) });
         }
         const staff = {}; for (const s of kids(kid(t, "SidelineStaff"))) staff[num(s, "StaffType")] = num(s, "Number");
@@ -491,8 +492,9 @@ const W = 26, H = 15, COL = ["var(--a)", "var(--b)"], DARK = ["#a8361b", "#1f6ca
 const OP = [0, .4, .6, .8, .97]; // intensità per numero di giocatori che coprono la casella (4 = 4 o più)
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const store = { get(k, d) { try { return localStorage.getItem("bb3v." + k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem("bb3v." + k, v); } catch { /* modalità privata */ } } };
-let R = null, cur = 0, playing = false, speed = Math.min(2, +store.get("speed", 1)), tz = +store.get("tz", 0), hot = null, anim = null, timer = 0;
+let R = null, cur = 0, playing = false, speed = Math.min(2, +store.get("speed", 1)), tz = +store.get("tz", 0), hot = null, sel = null, anim = null, timer = 0;
 let cw = 50, ch = 30, top = 14, toks = {}, L = {};
+const lit = (id) => id === hot || id === sel; // evidenziato: sotto il mouse o selezionato con un clic
 const px = (x) => (x + .5) * cw, py = (y) => top + (y + .5) * ch;
 
 // ---------- campo: vista inclinata, così riempie la larghezza lasciando spazio ai pannelli ----------
@@ -514,8 +516,8 @@ function layout() {
   const grid = `<path d="${d}" stroke="#0f1f19" stroke-opacity=".32" fill="none" pointer-events="none"/>`;
   g += `<path d="M${cw} ${top}V${y(H)}M${25 * cw} ${top}V${y(H)}M${13 * cw} ${top}V${y(H)}" stroke="#f1f5ec" stroke-width="2.5" opacity=".8"/>`;
   g += `<path d="M${cw} ${y(4)}H${25 * cw}M${cw} ${y(11)}H${25 * cw}" stroke="#f1f5ec" stroke-width="2" stroke-dasharray="${cw * .3} ${cw * .3}" opacity=".6"/>`;
-  s.innerHTML = `<g>${g}</g><g id="gz"></g>${grid}<g id="gt"></g><g id="gb"></g>`;
-  L = { z: $("gz"), t: $("gt"), b: $("gb") }; toks = {};
+  s.innerHTML = `<g>${g}</g><g id="gz"></g>${grid}<g id="gr" pointer-events="none"></g><g id="gt"></g><g id="gb"></g>`;
+  L = { z: $("gz"), r: $("gr"), t: $("gt"), b: $("gb") }; toks = {};
   if (R) { stop(); draw(); }
 }
 
@@ -559,6 +561,52 @@ function drawZones(f) {
   L.z.innerHTML = s;
 }
 
+// ---------- distanza raggiungibile dal giocatore selezionato ----------
+// Passi minimi da p a ogni casella, aggirando i giocatori in campo (anche a terra). Dodge e salti non sono considerati.
+function reach(p, f) {
+  const max = p.on && p.status < 2 && p.action !== 2 ? p.mp + p.gfi : 0; // azione 2 = blocco: non prevede movimento
+  const busy = new Set(f.players.filter((o) => o.on).map((o) => o.y * W + o.x)), dist = new Map([[p.y * W + p.x, 0]]);
+  for (const [k, d] of dist) { // la Map si allunga mentre la si scorre: visita in ampiezza
+    if (d >= max) break;
+    const x = k % W, y = (k - x) / W;
+    for (let b = Math.max(0, y - 1); b <= Math.min(H - 1, y + 1); b++) for (let a = Math.max(0, x - 1); a <= Math.min(W - 1, x + 1); a++) {
+      const n = b * W + a; if (!busy.has(n) && !dist.has(n)) dist.set(n, d + 1);
+    }
+  }
+  return { dist, busy };
+}
+function drawReach(f) {
+  const p = sel == null ? null : f.players.find((o) => o.id === sel);
+  if (!p?.on) { L.r.innerHTML = ""; return; }
+  const { dist, busy } = reach(p, f); let move = "", rush = "";
+  for (const [k, d] of dist) if (d) { const c = `M${(k % W) * cw} ${top + Math.floor(k / W) * ch}h${cw}v${ch}h${-cw}z`; if (d <= p.mp) move += c; else rush += c; }
+  const edge = (lim) => { // contorno delle caselle entro lim passi; non gira intorno ai singoli giocatori
+    let s = "";
+    for (const [k, d] of dist) {
+      if (d > lim) continue;
+      const x = k % W, y = (k - x) / W, X = x * cw, Y = top + y * ch;
+      const out = (a, b) => a < 0 || b < 0 || a >= W || b >= H || !(busy.has(b * W + a) || dist.get(b * W + a) <= lim);
+      if (out(x, y - 1)) s += `M${X} ${Y}h${cw}`; if (out(x, y + 1)) s += `M${X} ${Y + ch}h${cw}`;
+      if (out(x - 1, y)) s += `M${X} ${Y}v${ch}`; if (out(x + 1, y)) s += `M${X + cw} ${Y}v${ch}`;
+    }
+    return s;
+  };
+  const fill = tz ? [.13, .05] : [.34, .14]; // con le zone di marcatura accese resta leggero, per non falsarne i colori
+  L.r.innerHTML = `<path d="${move}" fill="#f1f5ec" opacity="${fill[0]}"/><path d="${rush}" fill="#f1f5ec" opacity="${fill[1]}"/>`
+    + (rush ? `<path d="${edge(p.mp + p.gfi)}" stroke="#f1f5ec" stroke-width="2" stroke-dasharray="6 5" fill="none"/>` : "")
+    + (move ? `<path d="${edge(p.mp)}" stroke="#f1f5ec" stroke-width="2.5" stroke-linecap="square" fill="none"/>` : "");
+}
+function reachText(p, f) {
+  const cells = (n) => `<b>${n}</b> casell${n === 1 ? "a" : "e"}`, up = p.status === 1 ? " dopo essersi rialzato" : "";
+  if (!p.on) return "Non è in campo.";
+  if (p.status > 1) return p.status === 2 ? "Stordito: non può muoversi." : "Non può muoversi.";
+  if (p.action === 2) return "Azione di blocco: in questo turno non si muove.";
+  if (!(p.mp + p.gfi)) return "Movimento finito per questo turno.";
+  if (reach(p, f).dist.size < 2) return "Circondato: nessuna casella libera accanto.";
+  if (!p.mp) return `Movimento finito: ancora ${cells(p.gfi)} con i GFI${up}.`;
+  return `Può fare ${cells(p.mp)}${p.gfi ? `, <b>${p.mp + p.gfi}</b> con i GFI (bordo tratteggiato)` : ""}${up}.`;
+}
+
 // ---------- disegno di un passo ----------
 function drawBoard(f) {
   const on = f.players.filter((p) => p.on).sort((a, b) => a.y - b.y || a.x - b.x), seen = new Set();
@@ -568,17 +616,17 @@ function drawBoard(f) {
     let g = toks[p.id];
     if (!g) { g = toks[p.id] = document.createElementNS("http://www.w3.org/2000/svg", "g"); g.dataset.id = p.id; }
     const html = tokenSvg(p); if (g._h !== html) { g.innerHTML = html; g._h = html; }
-    g.setAttribute("class", "tok" + (hot === p.id ? " hl" : "")); place(p.id, p.x, p.y);
+    g.setAttribute("class", "tok" + (lit(p.id) ? " hl" : "")); place(p.id, p.x, p.y);
     const next = prev ? prev.nextSibling : L.t.firstChild; if (next !== g) L.t.insertBefore(g, next); prev = g;
   }
   for (const id in toks) if (!seen.has(id)) { toks[id].remove(); delete toks[id]; }
   if (f.ball) ballAt(f.ball.x, f.ball.y, f.ball.by >= 0); else L.b.innerHTML = "";
-  drawZones(f);
+  drawZones(f); drawReach(f);
 }
 const PHASE = { 1: "Inducement", 2: "Pre-partita", 3: "Schieramento", 4: "Kick-off", 6: "Fine partita", 7: "Carta speciale", 10: "Quick Snap", 11: "Blitz al kick-off" };
 function row(p, f) {
   const i = R.players[p.id], st = p.on ? (p.status === 1 ? "a terra" : p.status === 2 ? "stordito" : p.status > 2 ? "fuori" : p.tz ? "" : "senza TZ") : p.cas.length ? p.cas[p.cas.length - 1].replace(/^.*\((.*)\)$/, "$1") : "";
-  return `<div class="pl${hot === p.id ? " hl" : ""}" data-id="${p.id}"><i>${i.number}</i><span title="${esc(i.name)}">${esc(i.name)} <small>${esc(i.pos)}</small></span><span class="st">${esc(st)}${f.ball?.by === p.id ? '<b class="ball" title="Ha la palla"></b>' : ""}</span></div>`;
+  return `<div class="pl${lit(p.id) ? " hl" : ""}" data-id="${p.id}"><i>${i.number}</i><span title="${esc(i.name)}">${esc(i.name)} <small>${esc(i.pos)}</small></span><span class="st">${esc(st)}${f.ball?.by === p.id ? '<b class="ball" title="Ha la palla"></b>' : ""}</span></div>`;
 }
 function drawTeams(f) {
   $("teams").innerHTML = R.teams.map((t, ti) => {
@@ -604,11 +652,12 @@ function mark(f) { // chi agisce e chi subisce nel passo
   for (const e of document.querySelectorAll(".pl.tgt,.pl.act")) reveal(e);
 }
 function drawCard() {
+  const f = R.frames[cur];
   for (const c of document.querySelectorAll(".card")) {
-    const p = hot != null && R.players[hot]?.team === +c.dataset.t ? R.players[hot] : null;
-    if (!p) { c.textContent = "Passa il mouse su un giocatore per valori e skill. Riga piena: agisce. Riga tratteggiata: subisce o riceve."; continue; }
+    const p = [hot, sel].map((id) => R.players[id]).find((o) => o?.team === +c.dataset.t); // prima chi è sotto il mouse, poi il selezionato
+    if (!p) { c.textContent = "Passa il mouse su un giocatore per valori e skill, fai clic per vedere fin dove può arrivare. Riga piena: agisce. Riga tratteggiata: subisce o riceve."; continue; }
     const q = (k) => p.st[k] ? p.st[k] + "+" : "–";
-    c.innerHTML = `<b>${p.number} ${esc(p.name)}</b> MA ${p.st.MA} ST ${p.st.ST} AG ${q("AG")} PA ${q("PA")} AV ${q("AV")}${p.journeyman ? ", journeyman" : ""}<br>${esc(p.skills.join(", ") || "Nessuna skill")}`;
+    c.innerHTML = `<b>${p.number} ${esc(p.name)}</b> MA ${p.st.MA} ST ${p.st.ST} AG ${q("AG")} PA ${q("PA")} AV ${q("AV")}${p.journeyman ? ", journeyman" : ""}<br>${reachText(f.players.find((o) => o.id === p.id), f)}<br>${esc(p.skills.join(", ") || "Nessuna skill")}`;
   }
 }
 function draw() {
@@ -626,9 +675,15 @@ function draw() {
 }
 function light(id) {
   if (id === hot) return; hot = id;
-  for (const e of document.querySelectorAll(".tok,.pl")) e.classList.toggle("hl", +e.dataset.id === id);
+  for (const e of document.querySelectorAll(".tok,.pl")) e.classList.toggle("hl", lit(+e.dataset.id));
   if (R) drawCard();
-  const r = document.querySelector(".pl.hl"); if (r && !r.matches(":hover")) reveal(r);
+  const r = document.querySelector(`.pl[data-id="${id}"]`); if (r && !r.matches(":hover")) reveal(r);
+}
+
+function select(id) { // clic su un giocatore: lo seleziona, un secondo clic lo lascia
+  if (!R) return; sel = id === sel ? null : id;
+  for (const e of document.querySelectorAll(".tok,.pl")) e.classList.toggle("hl", lit(+e.dataset.id));
+  drawReach(R.frames[cur]); drawCard();
 }
 
 // ---------- riproduzione ----------
@@ -686,7 +741,7 @@ async function open(name, buffer) {
   await new Promise((r) => setTimeout(r, 30));
   try {
     const next = await Parser.decode(buffer);
-    R = next; hot = null; cur = R.turns[0]?.frame ?? 0;
+    R = next; hot = sel = null; cur = R.turns[0]?.frame ?? 0;
     $("err").textContent = ""; $("drop").hidden = true;
     $("na").textContent = R.teams[0].name; $("nb").textContent = R.teams[1].name; $("na").style.color = COL[0]; $("nb").style.color = COL[1];
     [...$("tz").children].slice(1, 3).forEach((b, i) => { b.textContent = R.teams[i].name; b.title = R.teams[i].name; });
@@ -710,13 +765,17 @@ $("play").onclick = play; $("ns").onclick = () => step(1); $("ps").onclick = () 
 $("drives").onclick = (e) => { const b = e.target.closest("button"); if (b) show(+b.dataset.f); };
 $("seek").oninput = (e) => R && show(+e.target.value);
 seg("speed", () => speed, (v) => { speed = v; if (!v) pause(); else icon(); });
-seg("tz", () => tz, (v) => { tz = v; if (R) drawZones(R.frames[cur]); });
+seg("tz", () => tz, (v) => { tz = v; if (R) { drawZones(R.frames[cur]); drawReach(R.frames[cur]); } });
 const over = (e) => { const t = e.target.closest?.("[data-id]"); light(t ? +t.dataset.id : null); };
 $("pitch").addEventListener("pointerover", over); $("teams").addEventListener("pointerover", over);
-for (const id of ["pitch", "teams"]) $(id).addEventListener("pointerleave", () => light(null));
+for (const id of ["pitch", "teams"]) {
+  $(id).addEventListener("pointerleave", () => light(null));
+  $(id).addEventListener("click", (e) => { const t = e.target.closest?.("[data-id]"); if (t) select(+t.dataset.id); else if (id === "pitch") select(null); });
+}
 addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === " " && e.target.tagName !== "BUTTON") { e.preventDefault(); play(); }
+  if (e.key === "Escape") select(null);
   if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); const d = e.key === "ArrowRight" ? 1 : -1; e.shiftKey ? turn(d) : step(d); }
 });
 let lastW = 0, lastH = 0;

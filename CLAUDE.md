@@ -60,6 +60,8 @@ Codes used throughout: `phase` 3 setup, 4 kick-off, 5 play, 6 match end; `sit` 0
 - `draw()` repaints everything for `cur`. Pitch tokens are SVG nodes reused through `toks`; the team panels are rebuilt with `innerHTML`.
 - `show(i)` jumps without animation. `advance()` animates from `cur` to `cur + 1`, then calls `draw()`. Both call `stop()` first, so only one animation or timer runs at a time.
 - `layout()` rebuilds the SVG on window resize. Squares are deliberately not square (`cw` ≠ `ch`), so the pitch fills the width and leaves room for the panels. The 1100px breakpoint exists in both the CSS and `layout()`: change them together.
+- `hot` is the player under the pointer, `sel` the one selected with a click; `lit()` covers both. Only `sel` draws the reachable area (`reach()` / `drawReach()`), and it survives frame changes.
+- Reach uses the movement the game records per player: `MovePoint` (already net of standing up) and `Gfi`, both reset at the end of the player's own turn. Don't derive it from MA. It walks around every player on the pitch and ignores dodges and jumps.
 - `tz` is a bitmask for the tackle zone overlay: 1 = first team, 2 = second, 3 = both.
 - The last opened file is stored in IndexedDB as the raw buffer, so reopening it runs the current parser.
 
