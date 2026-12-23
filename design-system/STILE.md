@@ -41,7 +41,7 @@ Copertina di un gioco da tavolo sportivo e brutale: colori saturi, forte contras
 | Subisce o riceve | giallo chiaro con bordo arancio | `.subisce` |
 | Sotto il mouse | nero, testo bianco | `.attivo` |
 
-Chi è selezionato con un clic ha la stessa riga oro di chi agisce. Lo stato del giocatore (a terra, KO…) è un'etichetta `.bb-stato` accanto al nome.
+Chi è selezionato con un clic ha la stessa riga oro di chi agisce. Lo stato del giocatore (Prone, KO'd…) è un'etichetta `.bb-stato` accanto al nome.
 
 | Elmo | Significato |
 |---|---|
@@ -64,7 +64,7 @@ Le squadre si guardano: la 0 verso destra, la 1 verso sinistra.
 - Fasce alterne `--campo-1` e `--campo-2`; aree di meta nel colore della squadra al 90%; linee bianche.
 - Le zone sono **opache**, colore squadra mescolato col bianco: 34%, 54%, 76%, 96% per 1, 2, 3, 4 o più giocatori. Non usare la trasparenza: rosso e blu sopra il verde diventano marrone e petrolio.
 - Casella contesa: divisa in diagonale tra i due colori.
-- Caselle raggiungibili dal giocatore selezionato: bordo oro con contorno nero, continuo per il movimento e tratteggiato con i GFI. Il velo bianco c'è solo a zone spente, perché ne falserebbe i colori.
+- Caselle raggiungibili dal giocatore selezionato: bordo oro con contorno nero, continuo per il movimento e tratteggiato con i Rush. Il velo bianco c'è solo a zone spente, perché ne falserebbe i colori.
 - Pedine: numero bianco con contorno nero, leggibile su ogni colore. Le caselle sono più larghe che alte; sotto i 25px di altezza gli elmi si toccano.
 
 ## Limiti

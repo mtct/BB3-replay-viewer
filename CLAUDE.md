@@ -31,7 +31,7 @@ The app uses no modules or `fetch`, so opening the HTML file directly also works
 
 Four plain `<script>` parts share the global scope, in this order:
 
-1. **`DIZ`**: lookup tables from the game's numeric codes to labels.
+1. **`DICT`**: lookup tables from the game's numeric codes to labels.
 2. **`Parser`**: `Parser.decode(buffer)` turns a file into `{ teams, players, frames, turns, drives, date }`. It does not touch the page.
 3. **`grafica.js`**: copy of the design system file. `elmo()` draws the player tokens, `spuntoni()` the spikes under the pitch.
 4. **UI**: a block-scoped section that renders the parsed replay (`R`) at the current frame index (`cur`).
@@ -43,6 +43,7 @@ Four plain `<script>` parts share the global scope, in this order:
 - **Fields equal to zero are omitted by the game.** `num()` therefore defaults to 0, and that is the real value, not a fallback. Where "missing" must differ from 0 (player ids), pass `-1` explicitly.
 - `MessageData` is XML wrapped in one or more layers of base64; `message()` unwraps it. Player, team and coach names are base64 too.
 - Kick-off event code = 2D6 result − 2.
+- X grows to the right and **Y grows upwards**: the D8 directions in the replay match the Random Direction template (2 = up, 7 = down, 4 = left, 5 = right). The page draws row 0 at the bottom, through `rowTop()` and `py()`; drawing Y downwards mirrors the pitch.
 - `GameTurn` keeps counting across halves; `build()` converts it to the turn within the half.
 - When a team reroll is offered and declined, the game repeats the same roll. The `asked` / `same` logic in `roll()` drops the duplicate.
 
@@ -83,7 +84,8 @@ Codes used throughout: `phase` 3 setup, 4 kick-off, 5 play, 6 match end; `sit` 0
 
 ## Conventions
 
-- **Never guess a code.** `DIZ` races and positions contain only values verified on real replays; anything unknown is shown as `cod. N`. Most of `DIZ.inducements` is inferred (only 8 and 11 are verified), as its comment says. Keep that distinction when adding entries.
+- **Never guess a code.** `DICT` races and positions contain only values verified on real replays; anything unknown is shown as `code N`. Most of `DICT.inducements` is inferred (only 8 and 11 are verified), as its comment says. Keep that distinction when adding entries.
 - Names come from the replay file and are untrusted: pass them through `esc()` before putting them in `innerHTML`.
-- UI text and code comments are in Italian. Skill, position, card and kick-off event names stay in English, as in the game.
+- UI text and code comments are in English (British spelling, as in the rulebook). Game terms are the official ones of the Blood Bowl Second Season Edition rulebook, which BB3 follows, capitals included: Rush (not GFI), Tackle Zone, Prone, Stunned, KO'd, Sent-off, Knocked Down, Reserves / Knocked-out / Casualty box, Set-up, Armour roll, Inducements. Look a term up instead of translating it.
+- `design-system/STILE.md`, `LEGGIMI.md` and the class, token and function names of the design system are in Italian.
 - No runtime libraries: the app relies on browser APIs only.
