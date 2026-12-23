@@ -1,0 +1,27 @@
+/* Token dello stile. Valori copiati dal viewer. */
+:root{
+  color-scheme:dark;
+  --bg: #0b1a4a; /* sfondo generale (blu notte) */
+  --panel: #0b1a4a; /* pannelli */
+  --line: #2c4695; /* filetti dentro i pannelli blu */
+  --ink: #fff; /* testo su blu e su smalto */
+  --dim: #c3d0f2; /* testo secondario su blu */
+  --a: #e3121b; /* squadra A, rosso smalto */
+  --b: #1257e0; /* squadra B, blu smalto */
+  --a2: #7d060c; /* squadra A scuro: a terra */
+  --b2: #0a2f86; /* squadra B scuro: a terra */
+  --ball: #a8551a; /* palla */
+  --gold: #ffd21f; /* selezione, chi agisce, titoletti su blu */
+  --k: #0a0d14; /* nero di contorni, ombre dure e testo su chiaro */
+  --slab: "Alfa Slab One","Rockwell Extra Bold",Rockwell,serif; /* titoli, punteggio, nomi squadra */
+  --cond: "Barlow Condensed","Avenir Next Condensed","Arial Narrow",sans-serif; /* tutto il resto */
+  --steel: linear-gradient(#fff,#c3ccd6 42%,#7e8894 50%,#a3adb8 58%,#e3e9ef); /* pulsanti */
+  --chrome: linear-gradient(#fff,#d6e6fa 40%,#3f68ab 51%,#8fb5e8 72%,#f3f9ff); /* solo il punteggio, come testo */
+  --oro: linear-gradient(#fff3a8,#ffd21f 45%,#e79a00 52%,#ffc21a); /* solo l'azione principale */
+  --cromo-piatto: linear-gradient(#fff,#e4edf9 55%,#a9c0e2); /* targa del titolo: chiaro, leggibile con testo blu */
+  --fondo-oro: linear-gradient(#ffd21f,#ff9a0a 60%,#f0650a); /* fondo dietro i pannelli */
+  --bordo-chiaro: #8fb5e8; /* filetto interno delle cornici */
+  --tabella: #e6ebf0; --tabella-riga: #b9c1ca; /* tabelle: acciaio chiaro e filetti */
+  --subisce: #fff3b5; --subisce-bordo: #e07800; /* riga di chi subisce */
+  --campo-1: #2c8a34; --campo-2: #339640; /* fasce del campo */
+}

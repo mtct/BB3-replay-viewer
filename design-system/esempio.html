@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stile Blood Bowl: esempio</title>
+<link rel="stylesheet" href="font.css">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="componenti.css">
+<style>body{margin:0}#campo{display:block;width:100%}.due{display:grid;grid-template-columns:minmax(300px,1fr) 2fr;gap:8px}.riga{display:flex;gap:8px;margin-top:8px}.riga>*{flex:1}@media(max-width:760px){.due{grid-template-columns:1fr}}</style>
+</head>
+<body class="bb">
+<svg id="campo" class="bb-campo" viewBox="0 0 936 210" role="img" aria-label="Elmi nei diversi stati e zone di marcatura"></svg>
+<div class="bb-fondo" id="fondo">
+  <div class="bb-targa" style="--c:var(--a)">Titolo o azione in corso</div>
+  <div class="due">
+    <section class="bb-pannello">
+      <div class="bb-tabellone"><span>Squadra Rossa</span><b>2 – 1</b><span>Squadra Blu</span></div>
+      <div class="bb-corpo">
+        <div class="riga"><button class="bb-btn">Indietro</button><button class="bb-btn primario">Avvia</button><button class="bb-btn">Avanti</button></div>
+        <div class="riga bb-scelta" role="group" aria-label="Velocità"><button aria-pressed="false">Passo</button><button aria-pressed="true">Normale</button><button aria-pressed="false">x2</button></div>
+      </div>
+    </section>
+    <section class="bb-pannello" style="--c:var(--a)">
+      <div class="bb-testata"><h2>Squadra Rossa</h2><p>Reroll 2<b class="bb-pip on"></b><b class="bb-pip on"></b><b class="bb-pip"></b></p></div>
+      <div class="bb-corpo"><table class="bb-tab">
+        <thead><tr><th scope="col">N.</th><th scope="col" class="testo">Nome</th><th scope="col">MA</th><th scope="col">ST</th><th scope="col">AV</th><th scope="col">Stato</th></tr></thead>
+        <tbody>
+          <tr><td class="num">1</td><th scope="row" class="testo">Riga normale</th><td>7</td><td>3</td><td>8+</td><td></td></tr>
+          <tr class="agisce"><td class="num">2</td><th scope="row" class="testo">Chi agisce</th><td>7</td><td>3</td><td>9+</td><td></td></tr>
+          <tr class="subisce"><td class="num">3</td><th scope="row" class="testo">Chi subisce o riceve</th><td>9</td><td>2</td><td>8+</td><td>a terra</td></tr>
+          <tr class="attivo"><td class="num">4</td><th scope="row" class="testo">Sotto il mouse</th><td>6</td><td>5</td><td>9+</td><td></td></tr>
+        </tbody></table></div>
+    </section>
+  </div>
+</div>
+<script src="grafica.js"></script>
+<script>
+document.getElementById("fondo").insertAdjacentHTML("afterbegin", spuntoni(48));
+const cw = 72, ch = 42, C = ["var(--a)", "var(--b)"], D = ["var(--a2)", "var(--b2)"], TZ = [0, 34, 54, 76, 96];
+let s = "";
+for (let x = 0; x < 13; x++) for (let y = 0; y < 5; y++) s += `<rect x="${x * cw}" y="${y * ch}" width="${cw}" height="${ch}" fill="var(--campo-${x % 2 + 1})" stroke="#0f1f19" stroke-opacity=".32"/>`;
+// zona di marcatura: % di colore squadra sul bianco, 1..4+ giocatori
+[1, 2, 3, 4].forEach((n) => [0, 1].forEach((t) => { s += `<rect x="${(n + t * 6) * cw}" y="${3 * ch}" width="${cw}" height="${ch}" fill="color-mix(in srgb, ${C[t]} ${TZ[n]}%, #fff)"/>`; }));
+const stati = [{ st: 3 }, { st: 3, done: true }, { st: 3, status: 1 }, { st: 5 }, { st: 3, hl: true }, { st: 3, status: 2 }];
+[0, 1].forEach((team) => stati.forEach((q, k) => {
+  const status = q.status || 0;
+  s += `<g class="${q.hl ? "hl" : ""}" transform="translate(${(k + .5 + team * 7) * cw} ${1.5 * ch})">${elmo({ p: { status, tz: true, team }, i: { number: k + 1, st: { ST: q.st } }, cw, ch, c: C[team], dk: D[team], up: !status, done: !!q.done })}</g>`;
+}));
+document.getElementById("campo").innerHTML = s;
+</script>
+</body>
+</html>

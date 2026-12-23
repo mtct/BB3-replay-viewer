@@ -53,7 +53,7 @@ Three plain `<script>` parts share the global scope, in this order:
 - `frame.roles[id]`: `act` (acting) or `tgt` (affected or receiving). `act` always wins. A hardcoded list of `StepType` codes marks steps whose player is not the one activated (catch, tentacles, shadowing, interception and so on).
 - `turns` and `drives` hold frame indexes for navigation. A drive starts at its first kick-off-phase frame, when both setups are complete.
 
-Codes used throughout: `phase` 3 setup, 4 kick-off, 5 play, 6 match end; `sit` 0 pitch, 1 bench, 2 KO, 4 injured, 5 sent off; `status` 0 standing, 1 prone, 2 stunned.
+Codes used throughout: `phase` 3 setup, 4 kick-off, 5 play, 6 match end; `sit` 0 pitch, 1 bench, 2 KO, 4 injured, 5 sent off; `status` 0 standing, 1 prone, 2 stunned, 3 KO, 4 and 5 casualty (5 seen only on a dead player), 6 sent off.
 
 ### Rendering and playback
 
@@ -65,6 +65,15 @@ Codes used throughout: `phase` 3 setup, 4 kick-off, 5 play, 6 match end; `sit` 0
 - Drives are bookmarks on the seek bar (`bookmarks()`, rerun by `layout()`). Strip, bookmarks and touchdown marks are inset by 5px, half the slider thumb, so they line up with it.
 - `tz` is a bitmask for the tackle zone overlay: 1 = first team, 2 = second, 3 = both.
 - The last opened file is stored in IndexedDB as the raw buffer, so reopening it runs the current parser.
+
+## Design system
+
+`design-system/` is the reference for all interface work. Before adding or changing UI, read `design-system/STILE.md` (rules, meaning of each state, limits); `esempio.html` shows every component.
+
+- `tokens.css` is the only source of colours, gradients and fonts: use its variables, don't invent values. Take components from `componenti.css` and drawings from `grafica.js` before writing new ones.
+- `index.html` stays self-contained: copy in the parts it uses instead of linking the files, and don't change the values while copying. If a component is missing, build it from the tokens and add it to `design-system/` too.
+- It defines the look, not the features or the layout.
+- **`index.html` has not been restyled yet.** Its `:root` uses the same variable names (`--bg`, `--a`, `--b`, `--cond`…) with the old dark green values, so pasted components pick up the wrong colours. Remove this point once the app has been migrated.
 
 ## Conventions
 
