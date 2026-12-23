@@ -6,7 +6,7 @@ Guida per Claude Code. Descrive lo stile visivo del viewer dei replay, da applic
 | File | Contenuto |
 |---|---|
 | `tokens.css` | Colori, gradienti e font come variabili CSS. È la fonte dei valori: non riscriverli a mano. |
-| `componenti.css` | Cornici, tabellone, targa, testate, pulsanti, tabella. Tutto sotto la classe `.bb`. |
+| `componenti.css` | Cornici, tabellone, targa, testate, pulsanti, interruttori, tabella, banner. Tutto sotto la classe `.bb`. |
 | `grafica.js` | `elmo()` e `spuntoni()`: SVG generati, nessuna dipendenza. |
 | `font.css` | Alfa Slab One e Barlow Condensed incorporati (licenza SIL OFL, sottoinsieme latino). Funziona offline. |
 | `esempio.html` | Tutti i componenti insieme. Si apre con doppio clic. |
@@ -41,6 +41,8 @@ Copertina di un gioco da tavolo sportivo e brutale: colori saturi, forte contras
 | Subisce o riceve | giallo chiaro con bordo arancio | `.subisce` |
 | Sotto il mouse | nero, testo bianco | `.attivo` |
 
+Chi è selezionato con un clic ha la stessa riga oro di chi agisce. Lo stato del giocatore (a terra, KO…) è un'etichetta `.bb-stato` accanto al nome.
+
 | Elmo | Significato |
 |---|---|
 | Colore pieno | in piedi |
@@ -50,13 +52,19 @@ Copertina di un gioco da tavolo sportivo e brutale: colori saturi, forte contras
 | Più grande, con le corna | ST 5 o più |
 | Con "?" | in piedi ma senza zona di marcatura |
 | Ellisse bianca dietro | sotto il mouse (classe `hl` sul gruppo) |
+| Ellisse oro dietro | agisce o è selezionato (classi `hl oro`) |
 
 Le squadre si guardano: la 0 verso destra, la 1 verso sinistra.
+
+## Banner e impostazioni
+- **Banner** (`.bb-banner`): annuncia un momento della partita al centro del campo, poi sparisce da solo. Una riga sopra, titolo in Alfa Slab One, una riga sotto. Sfondo nel colore della squadra quando il momento è di una squadra (touchdown, turnover), blu notte negli altri casi (kick-off, intervallo). Uno alla volta, e non blocca mai il mouse.
+- **Interruttore** (`.bb-interruttore`): per le opzioni acceso/spento. Oro e cursore a destra = acceso.
 
 ## Campo e zone di marcatura
 - Fasce alterne `--campo-1` e `--campo-2`; aree di meta nel colore della squadra al 90%; linee bianche.
 - Le zone sono **opache**, colore squadra mescolato col bianco: 34%, 54%, 76%, 96% per 1, 2, 3, 4 o più giocatori. Non usare la trasparenza: rosso e blu sopra il verde diventano marrone e petrolio.
 - Casella contesa: divisa in diagonale tra i due colori.
+- Caselle raggiungibili dal giocatore selezionato: bordo oro con contorno nero, continuo per il movimento e tratteggiato con i GFI. Il velo bianco c'è solo a zone spente, perché ne falserebbe i colori.
 - Pedine: numero bianco con contorno nero, leggibile su ogni colore. Le caselle sono più larghe che alte; sotto i 25px di altezza gli elmi si toccano.
 
 ## Limiti

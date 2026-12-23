@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A client-side-only viewer for Blood Bowl 3 replay files (`.bbr`), served from GitHub Pages. The user opens a file, it is decoded in the browser, and the match plays back step by step on an SVG pitch.
 
-The whole app is one file, `index.html`: markup, CSS and three inline scripts.
+The whole app is one file, `index.html`: markup, CSS and four inline scripts. `design-system/` holds the originals of its styles and drawings; nothing links to them at runtime.
 
 ## Hosting constraints
 
@@ -29,11 +29,12 @@ The app uses no modules or `fetch`, so opening the HTML file directly also works
 
 ## Architecture
 
-Three plain `<script>` parts share the global scope, in this order:
+Four plain `<script>` parts share the global scope, in this order:
 
 1. **`DIZ`**: lookup tables from the game's numeric codes to labels.
 2. **`Parser`**: `Parser.decode(buffer)` turns a file into `{ teams, players, frames, turns, drives, date }`. It does not touch the page.
-3. **UI**: a block-scoped section that renders the parsed replay (`R`) at the current frame index (`cur`).
+3. **`grafica.js`**: copy of the design system file. `elmo()` draws the player tokens, `spuntoni()` the spikes under the pitch.
+4. **UI**: a block-scoped section that renders the parsed replay (`R`) at the current frame index (`cur`).
 
 ### Replay format
 
@@ -53,16 +54,20 @@ Three plain `<script>` parts share the global scope, in this order:
 - `frame.roles[id]`: `act` (acting) or `tgt` (affected or receiving). `act` always wins. A hardcoded list of `StepType` codes marks steps whose player is not the one activated (catch, tentacles, shadowing, interception and so on).
 - `turns` and `drives` hold frame indexes for navigation. A drive starts at its first kick-off-phase frame, when both setups are complete.
 
+The team that suffers a turnover is `mover`, the active team of the last `phase` 5 board. `NextPlayingGamer` in `EventEndTurn` doesn't tell: at the end of a half it is the team that sets up.
+
 Codes used throughout: `phase` 3 setup, 4 kick-off, 5 play, 6 match end; `sit` 0 pitch, 1 bench, 2 KO, 4 injured, 5 sent off; `status` 0 standing, 1 prone, 2 stunned, 3 KO, 4 and 5 casualty (5 seen only on a dead player), 6 sent off.
 
 ### Rendering and playback
 
 - `draw()` repaints everything for `cur`. Pitch tokens are SVG nodes reused through `toks`; the team panels are rebuilt with `innerHTML`.
 - `show(i)` jumps without animation. `advance()` animates from `cur` to `cur + 1`, then calls `draw()`. Both call `stop()` first, so only one animation or timer runs at a time.
-- `layout()` rebuilds the SVG on window resize. Squares are deliberately not square (`cw` ≠ `ch`), so the pitch fills the width and leaves room for the panels. The 1100px breakpoint exists in both the CSS and `layout()`: change them together.
-- `hot` is the player under the pointer, `sel` the one selected with a click, `roles` the roles of the step on screen (set by `mark()`, already the next step's during an animation). `lit()` gives all three (`act` only) the same highlight and `paint()` applies it. Only `sel` draws the reachable area (`reach()` / `drawReach()`), and it survives frame changes.
+- `layout()` rebuilds the SVG on window resize. Squares are deliberately not square (`cw` ≠ `ch`), so the pitch fills the width and leaves room for the panels. The 1100px breakpoint exists in both the CSS and `layout()`, and the height of the bottom area (`clamp()` on `#app`) repeats the margins and minimum square height of `layout()`: change them together.
+- `hot` is the player under the pointer, `sel` the one selected with a click, `roles` the roles of the step on screen (set by `mark()`, already the next step's during an animation). `paint()` turns them into classes: gold for `sel` and `act`, white ring on the pitch and black row in the lists for `hot`, bordered row for `tgt`. Only `sel` draws the reachable area (`reach()` / `drawReach()`), and it survives frame changes.
 - Reach uses the movement the game records per player: `MovePoint` (already net of standing up) and `Gfi`, both reset at the end of the player's own turn. Don't derive it from MA. It walks around every player on the pitch and ignores dodges and jumps.
 - Drives are bookmarks on the seek bar (`bookmarks()`, rerun by `layout()`). Strip, bookmarks and touchdown marks are inset by 5px, half the slider thumb, so they line up with it.
+- Banners over the pitch: `banners(i)` lists the moments of a step (kick-off event, turnover, half-time, touchdown), `announce()` shows them one after the other. Only playback, a step forward and a turn jump announce (`show(i, true)`); the seek bar, the drive bookmarks and a step back don't. Playback waits for them through `held`, and `stop()` clears them. `#banner` sits outside `#field` because the field scrolls sideways on phones.
+- The settings window (`#settings`, a `<dialog>`) pauses playback and turns the global shortcuts off while open. `bb3v.banner` stores the banner types that are **off**, so new types start on.
 - `tz` is a bitmask for the tackle zone overlay: 1 = first team, 2 = second, 3 = both.
 - The last opened file is stored in IndexedDB as the raw buffer, so reopening it runs the current parser.
 
@@ -70,10 +75,11 @@ Codes used throughout: `phase` 3 setup, 4 kick-off, 5 play, 6 match end; `sit` 0
 
 `design-system/` is the reference for all interface work. Before adding or changing UI, read `design-system/STILE.md` (rules, meaning of each state, limits); `esempio.html` shows every component.
 
-- `tokens.css` is the only source of colours, gradients and fonts: use its variables, don't invent values. Take components from `componenti.css` and drawings from `grafica.js` before writing new ones.
-- `index.html` stays self-contained: copy in the parts it uses instead of linking the files, and don't change the values while copying. If a component is missing, build it from the tokens and add it to `design-system/` too.
+- `tokens.css` is the only source of colours, gradients and fonts: use its variables, don't invent values. Use the components in `componenti.css` and the drawings in `grafica.js` before writing new ones.
+- `index.html` stays self-contained: its first three `<style>` blocks and the third script are **exact copies** of `font.css`, `tokens.css`, `componenti.css` and `grafica.js`. Edit the file in `design-system/`, then paste it again; never edit the copy alone. The last `<style>` block holds what only this page needs (layout, seek bar, lists).
+- If a component is missing, build it from the tokens and add it to `design-system/`, `STILE.md` included.
+- The font block is 145 KB on a few lines: exclude it when printing or searching `index.html`.
 - It defines the look, not the features or the layout.
-- **`index.html` has not been restyled yet.** Its `:root` uses the same variable names (`--bg`, `--a`, `--b`, `--cond`…) with the old dark green values, so pasted components pick up the wrong colours. Remove this point once the app has been migrated.
 
 ## Conventions
 
