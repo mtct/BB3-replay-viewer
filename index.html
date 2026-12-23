@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Viewer replay Blood Bowl 3</title>
-<meta name="claude:search" content="Viewer di replay di Blood Bowl 3: si apre un file .bbr e la partita scorre sul campo passo per passo, a velocità normale o x2, con salto all'inizio di ogni drive. Campo in alto a tutta larghezza, controlli in basso a sinistra, squadre, panchina, reroll e inducement in basso a destra. Mostra le zone di marcatura (tackle zone) delle due squadre. Match replay player.">
+<meta name="claude:search" content="Viewer di replay di Blood Bowl 3: si apre un file .bbr e la partita scorre sul campo passo per passo, a velocità x1 o x2, con salto all'inizio di ogni drive. Campo in alto a tutta larghezza, controlli in basso a sinistra, squadre, panchina, reroll e inducement in basso a destra. Mostra le zone di marcatura (tackle zone) delle due squadre. Match replay player.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 :root{color-scheme:dark;--bg:#0f1f19;--panel:#15291f;--line:#2b4437;--ink:#f1f5ec;--dim:#a3b8a9;--a:#ff6a45;--b:#58b4ff;--ball:#e3a457;
@@ -37,11 +37,19 @@ body.over #field{outline:3px dashed var(--ink);outline-offset:-8px}
 #score span:last-child{text-align:right}
 #score b{font-size:28px;font-variant-numeric:tabular-nums}
 #when{display:flex;justify-content:space-between;gap:8px;color:var(--dim);font-size:13px;min-height:18px}
-#bar{position:relative;height:24px}
-#strip{position:absolute;inset:8px 0;background:var(--line);border-radius:3px;overflow:hidden}
+#bar{position:relative;height:48px} /* 24 segnalibri + 24 barra; 5px ai lati = mezzo cursore, così le tacche coincidono con il cursore */
+#strip{position:absolute;inset:32px 5px 8px;background:var(--line);border-radius:3px;overflow:hidden}
 #strip i{position:absolute;top:0;bottom:0;border-left:1px solid var(--panel)}
+#drives{position:absolute;inset:0 5px auto;height:24px}
+#drives button{position:absolute;top:0;width:30px;height:22px;min-height:0;padding:0;border:0;border-radius:4px;background:#365645;font:700 13px/22px var(--cond)}
+#drives button::before{content:"";position:absolute;inset:-6px -1px -2px} /* area di tocco più grande del segnalibro */
+#drives button::after{content:"";position:absolute;left:calc(var(--p) - 1px);top:22px;width:2px;height:26px;background:var(--dim)}
+#drives button:hover{background:#4a7560}
+#drives button[aria-current=true]{background:var(--ink);color:#10201a}
+#drives button[aria-current=true]::after{background:var(--ink)}
+#tds{position:absolute;inset:24px 5px 0}
 #tds i{position:absolute;top:0;width:3px;height:24px;background:var(--ink);pointer-events:none}
-#seek{position:absolute;inset:0;width:100%;height:24px;margin:0;appearance:none;-webkit-appearance:none;background:none;cursor:pointer}
+#seek{position:absolute;inset:24px 0 0;width:100%;height:24px;margin:0;appearance:none;-webkit-appearance:none;background:none;cursor:pointer}
 #seek::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:24px;background:var(--ink);border-radius:3px;border:0}
 #seek::-moz-range-thumb{width:10px;height:24px;background:var(--ink);border-radius:3px;border:0}
 .btns{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
@@ -80,15 +88,14 @@ body.over #field{outline:3px dashed var(--ink);outline-offset:-8px}
 .pl small{font-size:13px;color:var(--dim)}
 .pl .st{white-space:nowrap;color:var(--dim)}
 .pl .ball{display:inline-block;width:12px;height:8px;border-radius:50%;background:var(--ball);border:1px solid #fff;transform:rotate(-20deg);margin-left:4px}
-.pl.act{background:color-mix(in srgb,var(--c) 38%,transparent);box-shadow:inset 4px 0 var(--ink);font-weight:600}
+.pl.act{box-shadow:inset 4px 0 var(--ink)}
 .pl.tgt{outline:1.5px dashed var(--ink);outline-offset:-1.5px}
-.pl.act small,.pl.tgt small,.pl.act .st,.pl.act i{color:var(--ink)}
+.pl.tgt:not(.hl) small{color:var(--ink)}
 .pl.hl{background:var(--c);color:#0b1712;font-weight:600}.pl.hl *{color:#0b1712}
 .card{padding:3px 12px 5px;font-size:13px;min-height:60px;max-height:60px;overflow:hidden;color:var(--dim);border-top:1px solid var(--line);line-height:17px}
 .card b{color:var(--ink)}
 @media(max-width:1100px){#app{grid-template-rows:auto auto}#field{height:auto}#bottom{grid-template-columns:minmax(0,1fr)}#ctl{border-right:0;border-bottom:1px solid var(--line)}#log{max-height:110px}.lists{overflow:visible}}
 @media(max-width:640px){#teams{grid-template-columns:minmax(0,1fr)}.team+.team{border-left:0}button,.seg button{min-height:44px}}
-#speed button{flex:1 1 auto}
 .tz p{white-space:nowrap}
 </style>
 </head>
@@ -107,7 +114,7 @@ body.over #field{outline:3px dashed var(--ink);outline-offset:-8px}
     <section id="ctl" aria-label="Controlli del replay">
       <div id="score"><span id="na"></span><b id="pts">0 – 0</b><span id="nb"></span></div>
       <div id="when"><span id="turn">Nessun replay aperto</span><span id="pos"></span></div>
-      <div id="bar"><div id="strip"></div><div id="tds"></div><input id="seek" type="range" min="0" max="0" value="0" aria-label="Posizione nel replay"></div>
+      <div id="bar"><div id="strip"></div><div id="drives" role="group" aria-label="Vai all'inizio del drive"></div><div id="tds"></div><input id="seek" type="range" min="0" max="0" value="0" aria-label="Posizione nel replay"></div>
       <div class="btns">
         <button id="pt" title="Turno precedente (Maiusc+←)" aria-label="Turno precedente"><svg viewBox="0 0 24 24"><path d="M4 5h3v14H4zM20 5v14L8 12z"/></svg></button>
         <button id="ps" title="Passo indietro (←)" aria-label="Passo indietro"><svg viewBox="0 0 24 24"><path d="M17 5v14L6 12z"/></svg></button>
@@ -115,8 +122,7 @@ body.over #field{outline:3px dashed var(--ink);outline-offset:-8px}
         <button id="ns" title="Passo avanti (→)" aria-label="Passo avanti"><svg viewBox="0 0 24 24"><path d="M7 5v14l11-7z"/></svg></button>
         <button id="nt" title="Turno successivo (Maiusc+→)" aria-label="Turno successivo"><svg viewBox="0 0 24 24"><path d="M17 5h3v14h-3zM4 5v14l12-7z"/></svg></button>
       </div>
-      <div class="seg" id="speed" role="group" aria-label="Velocità"><button data-v="0">Passo-passo</button><button data-v="1">Normale</button><button data-v="2">x2</button></div>
-      <div id="drives" class="seg" role="group" aria-label="Vai all'inizio del drive"></div>
+      <div class="seg" id="speed" role="group" aria-label="Velocità"><button data-v="1">x1</button><button data-v="2">x2</button></div>
       <div class="tz"><p><b id="tzl">Zone di marcatura</b><span id="ramp"></span></p><div class="seg" id="tz" role="group" aria-labelledby="tzl"><button data-v="0">Nessuna</button><button data-v="1">Squadra 1</button><button data-v="2">Squadra 2</button><button data-v="3">Entrambe</button></div></div>
       <ol id="log" aria-label="Eventi"></ol>
     </section>
@@ -492,9 +498,9 @@ const W = 26, H = 15, COL = ["var(--a)", "var(--b)"], DARK = ["#a8361b", "#1f6ca
 const OP = [0, .4, .6, .8, .97]; // intensità per numero di giocatori che coprono la casella (4 = 4 o più)
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const store = { get(k, d) { try { return localStorage.getItem("bb3v." + k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem("bb3v." + k, v); } catch { /* modalità privata */ } } };
-let R = null, cur = 0, playing = false, speed = Math.min(2, +store.get("speed", 1)), tz = +store.get("tz", 0), hot = null, sel = null, anim = null, timer = 0;
+let R = null, cur = 0, playing = false, speed = +store.get("speed", 1) === 2 ? 2 : 1, tz = +store.get("tz", 0), hot = null, sel = null, roles = {}, anim = null, timer = 0;
 let cw = 50, ch = 30, top = 14, toks = {}, L = {};
-const lit = (id) => id === hot || id === sel; // evidenziato: sotto il mouse o selezionato con un clic
+const lit = (id) => id === hot || id === sel || roles[id] === "act"; // evidenziato: sotto il mouse, selezionato con un clic o in azione
 const px = (x) => (x + .5) * cw, py = (y) => top + (y + .5) * ch;
 
 // ---------- campo: vista inclinata, così riempie la larghezza lasciando spazio ai pannelli ----------
@@ -518,7 +524,7 @@ function layout() {
   g += `<path d="M${cw} ${y(4)}H${25 * cw}M${cw} ${y(11)}H${25 * cw}" stroke="#f1f5ec" stroke-width="2" stroke-dasharray="${cw * .3} ${cw * .3}" opacity=".6"/>`;
   s.innerHTML = `<g>${g}</g><g id="gz"></g>${grid}<g id="gr" pointer-events="none"></g><g id="gt"></g><g id="gb"></g>`;
   L = { z: $("gz"), r: $("gr"), t: $("gt"), b: $("gb") }; toks = {};
-  if (R) { stop(); draw(); }
+  if (R) { stop(); draw(); bookmarks(); }
 }
 
 function tokenSvg(p) {
@@ -614,9 +620,9 @@ function drawBoard(f) {
   for (const p of on) {
     seen.add(String(p.id));
     let g = toks[p.id];
-    if (!g) { g = toks[p.id] = document.createElementNS("http://www.w3.org/2000/svg", "g"); g.dataset.id = p.id; }
+    if (!g) { g = toks[p.id] = document.createElementNS("http://www.w3.org/2000/svg", "g"); g.dataset.id = p.id; g.setAttribute("class", "tok"); }
     const html = tokenSvg(p); if (g._h !== html) { g.innerHTML = html; g._h = html; }
-    g.setAttribute("class", "tok" + (lit(p.id) ? " hl" : "")); place(p.id, p.x, p.y);
+    place(p.id, p.x, p.y);
     const next = prev ? prev.nextSibling : L.t.firstChild; if (next !== g) L.t.insertBefore(g, next); prev = g;
   }
   for (const id in toks) if (!seen.has(id)) { toks[id].remove(); delete toks[id]; }
@@ -626,7 +632,7 @@ function drawBoard(f) {
 const PHASE = { 1: "Inducement", 2: "Pre-partita", 3: "Schieramento", 4: "Kick-off", 6: "Fine partita", 7: "Carta speciale", 10: "Quick Snap", 11: "Blitz al kick-off" };
 function row(p, f) {
   const i = R.players[p.id], st = p.on ? (p.status === 1 ? "a terra" : p.status === 2 ? "stordito" : p.status > 2 ? "fuori" : p.tz ? "" : "senza TZ") : p.cas.length ? p.cas[p.cas.length - 1].replace(/^.*\((.*)\)$/, "$1") : "";
-  return `<div class="pl${lit(p.id) ? " hl" : ""}" data-id="${p.id}"><i>${i.number}</i><span title="${esc(i.name)}">${esc(i.name)} <small>${esc(i.pos)}</small></span><span class="st">${esc(st)}${f.ball?.by === p.id ? '<b class="ball" title="Ha la palla"></b>' : ""}</span></div>`;
+  return `<div class="pl" data-id="${p.id}"><i>${i.number}</i><span title="${esc(i.name)}">${esc(i.name)} <small>${esc(i.pos)}</small></span><span class="st">${esc(st)}${f.ball?.by === p.id ? '<b class="ball" title="Ha la palla"></b>' : ""}</span></div>`;
 }
 function drawTeams(f) {
   $("teams").innerHTML = R.teams.map((t, ti) => {
@@ -647,8 +653,14 @@ function reveal(r) {
   const a = r.getBoundingClientRect(), b = box.getBoundingClientRect();
   if (a.top < b.top) box.scrollTop -= b.top - a.top; else if (a.bottom > b.bottom) box.scrollTop += a.bottom - b.bottom;
 }
+function paint() { // aggiorna le evidenziazioni su campo ed elenchi
+  for (const e of document.querySelectorAll(".tok,.pl")) {
+    const id = +e.dataset.id; e.classList.toggle("hl", lit(id));
+    for (const r of ["act", "tgt"]) e.classList.toggle(r, roles[id] === r);
+  }
+}
 function mark(f) { // chi agisce e chi subisce nel passo
-  for (const e of document.querySelectorAll(".pl")) for (const r of ["act", "tgt"]) e.classList.toggle(r, f.roles[e.dataset.id] === r);
+  roles = f.roles; paint();
   for (const e of document.querySelectorAll(".pl.tgt,.pl.act")) reveal(e);
 }
 function drawCard() {
@@ -671,18 +683,25 @@ function draw() {
   for (let i = cur; i >= 0 && out.length < 30; i--) out = R.frames[i].events.map((e) => ({ ...e, now: i === cur })).concat(out);
   $("log").innerHTML = out.map((e) => `<li class="${e.kind || ""}${e.now ? " now" : ""}" style="--c:${COL[e.team] || "transparent"}">${esc(e.t)}</li>`).join("");
   $("log").scrollTop = 1e6;
-  [...$("drives").children].forEach((e, i) => e.setAttribute("aria-pressed", String(i + 1 === f.drive)));
+  [...$("drives").children].forEach((e, i) => e.setAttribute("aria-current", String(i + 1 === f.drive)));
+}
+function bookmarks() { // segnalibri dei drive sulla barra: la tacca sta nel punto esatto, l'etichetta si sposta se due drive sono vicini
+  const box = $("drives"), b = [...box.children], w = box.clientWidth, size = (b[0]?.offsetWidth || 0) + 2, n = R.frames.length - 1 || 1;
+  const at = b.map((e) => e.dataset.f / n * w), x = at.map((v) => Math.max(-5, v - size / 2 + 1));
+  for (let i = 1; i < x.length; i++) x[i] = Math.max(x[i], x[i - 1] + size);
+  for (let i = x.length - 1, lim = w + 7 - size; i >= 0; i--) { x[i] = Math.min(x[i], lim); lim = x[i] - size; }
+  b.forEach((e, i) => { e.style.left = x[i] + "px"; e.style.setProperty("--p", at[i] - x[i] + "px"); });
 }
 function light(id) {
   if (id === hot) return; hot = id;
-  for (const e of document.querySelectorAll(".tok,.pl")) e.classList.toggle("hl", lit(+e.dataset.id));
+  paint();
   if (R) drawCard();
   const r = document.querySelector(`.pl[data-id="${id}"]`); if (r && !r.matches(":hover")) reveal(r);
 }
 
 function select(id) { // clic su un giocatore: lo seleziona, un secondo clic lo lascia
   if (!R) return; sel = id === sel ? null : id;
-  for (const e of document.querySelectorAll(".tok,.pl")) e.classList.toggle("hl", lit(+e.dataset.id));
+  paint();
   drawReach(R.frames[cur]); drawCard();
 }
 
@@ -707,7 +726,7 @@ function advance() { // passo avanti con i movimenti animati lungo il percorso r
   const cells = Math.max(0, ...run.map((r) => r[1].length - 1)), fly = a.ball && b.ball && (a.ball.by < 0 || b.ball.by !== a.ball.by) && (a.ball.x !== b.ball.x || a.ball.y !== b.ball.y);
   if (calm.matches || (!run.length && !fly) || b.phase === 3) return done();
   mark(b);
-  const ms = Math.min(1100, 170 + 110 * Math.max(cells, fly ? 3 : 0)) / (speed || 1), t0 = performance.now();
+  const ms = Math.min(1100, 170 + 110 * Math.max(cells, fly ? 3 : 0)) / speed, t0 = performance.now();
   const tick = (t) => {
     const k = Math.min(1, Math.max(0, (t - t0) / ms)), at = {};
     for (const [id, pts] of run) { at[id] = lerp(pts, k); place(id, ...at[id]); }
@@ -719,11 +738,11 @@ function advance() { // passo avanti con i movimenti animati lungo il percorso r
 }
 function queue() {
   const f = R.frames[cur], big = f.events.some((e) => ["td", "to", "big"].includes(e.kind));
-  timer = setTimeout(advance, (f.phase === 3 ? 160 : big ? 2200 : f.events.length > 1 ? 1000 : 420) / (speed || 1));
+  timer = setTimeout(advance, (f.phase === 3 ? 160 : big ? 2200 : f.events.length > 1 ? 1000 : 420) / speed);
 }
-function icon() { $("play").innerHTML = playing ? '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>'; $("play").setAttribute("aria-label", playing ? "Pausa" : speed ? "Riproduci" : "Passo avanti"); }
+function icon() { $("play").innerHTML = playing ? '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>'; $("play").setAttribute("aria-label", playing ? "Pausa" : "Riproduci"); }
 function pause() { playing = false; clearTimeout(timer); icon(); }
-function play() { if (!R) return; if (!speed) return step(1); if (playing) { pause(); return; } if (cur >= R.frames.length - 1) show(0); playing = true; icon(); advance(); }
+function play() { if (!R) return; if (playing) { pause(); return; } if (cur >= R.frames.length - 1) show(0); playing = true; icon(); advance(); }
 function step(d) { if (!R) return; const mid = anim; pause(); if (mid) { stop(); if (d > 0) return show(cur + 1); } if (d > 0) advance(); else show(cur - 1); }
 function turn(d) { if (!R) return; const t = R.turns.map((x) => x.frame), n = d > 0 ? t.find((x) => x > cur) : t.reverse().find((x) => x < cur); show(n ?? (d > 0 ? R.frames.length - 1 : 0)); }
 function seg(id, get, set) {
@@ -745,7 +764,8 @@ async function open(name, buffer) {
     $("err").textContent = ""; $("drop").hidden = true;
     $("na").textContent = R.teams[0].name; $("nb").textContent = R.teams[1].name; $("na").style.color = COL[0]; $("nb").style.color = COL[1];
     [...$("tz").children].slice(1, 3).forEach((b, i) => { b.textContent = R.teams[i].name; b.title = R.teams[i].name; });
-    $("drives").innerHTML = R.drives.map((d, i) => `<button data-f="${d.frame}" title="${d.half}° tempo, ${d.score.join("–")}${d.kickoff != null ? ", " + esc(DIZ.kickoff[d.kickoff]) : ""}">Drive ${i + 1}</button>`).join("");
+    $("drives").innerHTML = R.drives.map((d, i) => `<button data-f="${d.frame}" aria-label="Drive ${i + 1}" title="Drive ${i + 1}: ${d.half}° tempo, ${d.score.join("–")}${d.kickoff != null ? ", " + esc(DIZ.kickoff[d.kickoff]) : ""}">D${i + 1}</button>`).join("");
+    bookmarks();
     const n = R.frames.length; $("seek").max = n - 1;
     $("strip").innerHTML = R.turns.map((t, i) => `<i style="left:${t.frame / (n - 1) * 100}%;width:${((R.turns[i + 1]?.frame ?? n) - t.frame) / (n - 1) * 100}%;background:${COL[t.team] || "#6d8375"}"></i>`).join("");
     $("tds").innerHTML = R.frames.map((f, i) => f.events.some((e) => e.kind === "td") ? `<i style="left:calc(${i / (n - 1) * 100}% - 1px)"></i>` : "").join("");
@@ -764,7 +784,7 @@ try { db("readonly", (s) => s.get("last")).then((r) => { if (r && !R) { $("last"
 $("play").onclick = play; $("ns").onclick = () => step(1); $("ps").onclick = () => step(-1); $("nt").onclick = () => turn(1); $("pt").onclick = () => turn(-1);
 $("drives").onclick = (e) => { const b = e.target.closest("button"); if (b) show(+b.dataset.f); };
 $("seek").oninput = (e) => R && show(+e.target.value);
-seg("speed", () => speed, (v) => { speed = v; if (!v) pause(); else icon(); });
+seg("speed", () => speed, (v) => { speed = v; });
 seg("tz", () => tz, (v) => { tz = v; if (R) { drawZones(R.frames[cur]); drawReach(R.frames[cur]); } });
 const over = (e) => { const t = e.target.closest?.("[data-id]"); light(t ? +t.dataset.id : null); };
 $("pitch").addEventListener("pointerover", over); $("teams").addEventListener("pointerover", over);
