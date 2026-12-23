@@ -16,7 +16,7 @@ function elmo({ p, i, cw, ch, c, dk, up, done }) {
   return `<ellipse class="ring" cy="${ch * .12}" rx="${cw * .49}" ry="${ch * .5}" fill="#fff" stroke="#0a0d14" stroke-width="2"/>`
     + `<ellipse cx="2" cy="${ch * .4}" rx="${17 * k}" ry="${4 * k}" opacity=".45"/>`
     + `<g transform="scale(${dir * k} ${up ? k : -k * .8}) translate(0 ${up ? 2 : 4})"><path d="${big ? HORN : ""}" fill="#f4f7fa" stroke="#0a0d14" stroke-width="1.4"/><path d="${CREST}" fill="${up ? "#eef2f6" : "#8b949e"}" stroke="#0a0d14" stroke-width="1.4" stroke-linejoin="round"/><path d="${DOME}" fill="${col}" stroke="#0a0d14" stroke-width="2"/><path d="M-11-3C-9-10-3-13 3-13" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none" opacity="${done || !up ? .2 : .7}"/><path d="${GRILL}" stroke="#0a0d14" stroke-width="4.6" fill="none"/><path d="${GRILL}" stroke="#eef2f6" stroke-width="2.4" fill="none"/></g>`
-    + num(i.number, up ? -1 * k : 0, 18 * k, -dir * 2 * k) + mark(p, up, cw * .4, -ch * .42);
+    + num(i.number, up ? -1 * k : 0, Math.max(12, 18 * k), -dir * 2 * k) + mark(p, up, cw * .4, -ch * .42);
 }
 function spuntoni(n, chiaro = "#f4f8fd", scuro = "#7f9cc4") { // two faces, light from the left
   let a = "", b = ""; for (let k = 0; k < n; k++) { const x = k * 20; a += `M${x} 20L${x + 10} 0V20Z`; b += `M${x + 10} 0L${x + 20} 20H${x + 10}Z`; }

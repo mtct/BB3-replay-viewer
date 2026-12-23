@@ -54,7 +54,7 @@ Chi è selezionato con un clic ha la stessa riga oro di chi agisce. Lo stato del
 | Ellisse bianca dietro | sotto il mouse (classe `hl` sul gruppo) |
 | Ellisse oro dietro | agisce o è selezionato (classi `hl oro`) |
 
-Le squadre si guardano: la 0 verso destra, la 1 verso sinistra.
+Le squadre si guardano: la 0 verso destra, la 1 verso sinistra. Restano così anche quando il campo è in verticale: l'elmo non ruota.
 
 ## Banner e impostazioni
 - **Banner** (`.bb-banner`): annuncia un momento della partita al centro del campo, poi sparisce da solo. Una riga sopra, titolo in Alfa Slab One, una riga sotto. Sfondo nel colore della squadra quando il momento è di una squadra (touchdown, turnover), blu notte negli altri casi (kick-off, intervallo). Uno alla volta, e non blocca mai il mouse.
@@ -65,7 +65,8 @@ Le squadre si guardano: la 0 verso destra, la 1 verso sinistra.
 - Le zone sono **opache**, colore squadra mescolato col bianco: 34%, 54%, 76%, 96% per 1, 2, 3, 4 o più giocatori. Non usare la trasparenza: rosso e blu sopra il verde diventano marrone e petrolio.
 - Casella contesa: divisa in diagonale tra i due colori.
 - Caselle raggiungibili dal giocatore selezionato: bordo oro con contorno nero, continuo per il movimento e tratteggiato con i Rush. Il velo bianco c'è solo a zone spente, perché ne falserebbe i colori.
-- Pedine: numero bianco con contorno nero, leggibile su ogni colore. Le caselle sono più larghe che alte; sotto i 25px di altezza gli elmi si toccano.
+- Pedine: numero bianco con contorno nero, leggibile su ogni colore. Le caselle sono più larghe che alte; sotto i 25px di altezza gli elmi si toccano. Il numero non scende mai sotto i 12px.
+- Telefono in verticale: il campo ruota di un quarto in senso orario, con la squadra 0 in alto. È una rotazione, non uno specchio: ruotando il telefono in senso antiorario le pedine restano dove sono.
 
 ## Limiti
 - Stile solo scuro: non esiste una versione chiara.

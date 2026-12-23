@@ -43,7 +43,7 @@ Four plain `<script>` parts share the global scope, in this order:
 - **Fields equal to zero are omitted by the game.** `num()` therefore defaults to 0, and that is the real value, not a fallback. Where "missing" must differ from 0 (player ids), pass `-1` explicitly.
 - `MessageData` is XML wrapped in one or more layers of base64; `message()` unwraps it. Player, team and coach names are base64 too.
 - Kick-off event code = 2D6 result − 2.
-- X grows to the right and **Y grows upwards**: the D8 directions in the replay match the Random Direction template (2 = up, 7 = down, 4 = left, 5 = right). The page draws row 0 at the bottom, through `rowTop()` and `py()`; drawing Y downwards mirrors the pitch.
+- X grows to the right and **Y grows upwards**: the D8 directions in the replay match the Random Direction template (2 = up, 7 = down, 4 = left, 5 = right). The page draws row 0 at the bottom; drawing Y downwards mirrors the pitch. On a phone held upright the pitch is turned a quarter clockwise instead (X down, Y to the right). Always go from square to screen through `left()`, `over()`, `px()` and `py()`, which take both coordinates and know about the turn.
 - `GameTurn` keeps counting across halves; `build()` converts it to the turn within the half.
 - When a team reroll is offered and declined, the game repeats the same roll. The `asked` / `same` logic in `roll()` drops the duplicate.
 
@@ -64,10 +64,17 @@ Codes used throughout: `phase` 3 setup, 4 kick-off, 5 play, 6 match end; `sit` 0
 - `draw()` repaints everything for `cur`. Pitch tokens are SVG nodes reused through `toks`; the team panels are rebuilt with `innerHTML`.
 - `show(i)` jumps without animation. `advance()` animates from `cur` to `cur + 1`, then calls `draw()`. Both call `stop()` first, so only one animation or timer runs at a time.
 - `layout()` rebuilds the SVG on window resize. Squares are deliberately not square (`cw` ≠ `ch`), so the pitch fills the width and leaves room for the panels. The 1100px breakpoint exists in both the CSS and `layout()`, and the height of the bottom area (`clamp()` on `#app`) repeats the margins and minimum square height of `layout()`: change them together.
+- `layout()` has four cases, and `room()` gives the height the pitch may take:
+  - above 1100px: pitch and panels share the window;
+  - phone upright (up to 640px, portrait): `tall`, pitch turned, 15 squares across;
+  - phone on its side (up to 1100px wide and 500px high, landscape): controls on one line under the pitch;
+  - anything else (tablets, narrow windows): the pitch takes the width and the page scrolls.
+- On phones the pitch and the playback controls fill the first screen. The room is the `max-height` of `#field` in the CSS (`100svh` less the height of the controls): change it when those controls change height. It uses `svh`, and `resized()` skips the layout when the room is the same, because on phones the window height changes while scrolling and `layout()` stops the animation.
+- `#peek` is the card of the selected player over the pitch, shown only on phones, where the team panels are off the screen.
 - `hot` is the player under the pointer, `sel` the one selected with a click, `roles` the roles of the step on screen (set by `mark()`, already the next step's during an animation). `paint()` turns them into classes: gold for `sel` and `act`, white ring on the pitch and black row in the lists for `hot`, bordered row for `tgt`. Only `sel` draws the reachable area (`reach()` / `drawReach()`), and it survives frame changes.
 - Reach uses the movement the game records per player: `MovePoint` (already net of standing up) and `Gfi`, both reset at the end of the player's own turn. Don't derive it from MA. It walks around every player on the pitch and ignores dodges and jumps.
 - Drives are bookmarks on the seek bar (`bookmarks()`, rerun by `layout()`). Strip, bookmarks and touchdown marks are inset by 5px, half the slider thumb, so they line up with it.
-- Banners over the pitch: `banners(i)` lists the moments of a step (kick-off event, turnover, half-time, touchdown), `announce()` shows them one after the other. Only playback, a step forward and a turn jump announce (`show(i, true)`); the seek bar, the drive bookmarks and a step back don't. Playback waits for them through `held`, and `stop()` clears them. `#banner` sits outside `#field` because the field scrolls sideways on phones.
+- Banners over the pitch: `banners(i)` lists the moments of a step (kick-off event, turnover, half-time, touchdown), `announce()` shows them one after the other. Only playback, a step forward and a turn jump announce (`show(i, true)`); the seek bar, the drive bookmarks and a step back don't. Playback waits for them through `held`, and `stop()` clears them. The banner starts at 1.3 times its size: `overflow-x: clip` on `#app` keeps it from widening the page on phones, which would zoom out.
 - The settings window (`#settings`, a `<dialog>`) pauses playback and turns the global shortcuts off while open. `bb3v.banner` stores the banner types that are **off**, so new types start on.
 - `tz` is a bitmask for the tackle zone overlay: 1 = first team, 2 = second, 3 = both.
 - The last opened file is stored in IndexedDB as the raw buffer, so reopening it runs the current parser.

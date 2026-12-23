@@ -123,12 +123,13 @@
 *{min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%}
-body{margin:0}
-#app{min-height:100%;display:grid;grid-template-rows:minmax(300px,1fr) clamp(358px,100vh - 28px - 25.97vw,394px)} /* 394 = 11 rows without scrolling; on low screens it gives room to the pitch (28px + 15 squares .45 as high as wide, see layout) */
-#field,#banner{grid-area:1/1}#bottom{grid-row:2}
-#banner{position:relative;place-self:center;max-width:calc(100% - 24px);pointer-events:none} /* over the pitch but outside #field, which scrolls on phones: this keeps it centred on what is visible */
-#field{position:relative;overflow-x:auto;overflow-y:hidden;height:100%}
-#pitch{display:block;margin:auto;user-select:none;-webkit-user-select:none}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%} /* phones enlarge text in landscape otherwise */
+body{margin:0;touch-action:manipulation} /* quick taps on the step buttons don't zoom */
+#app{min-height:100%;overflow-x:clip;display:grid;grid-template-rows:minmax(300px,1fr) clamp(358px,100vh - 28px - 25.97vw,394px)} /* clip: the banner starts wider than a phone and would make it zoom out. 394 = 11 rows without scrolling; on low screens it gives room to the pitch (28px + 15 squares .45 as high as wide, see layout) */
+#field,#banner,#peek{grid-area:1/1}#bottom{grid-row:2}
+#banner{position:relative;place-self:center;max-width:calc(100% - 24px);pointer-events:none} /* over the pitch */
+#field{position:relative;overflow:hidden;height:100%}
+#pitch{display:block;margin:auto;max-width:100%;height:auto;user-select:none;-webkit-user-select:none}
 .tok{cursor:pointer}
 .tzn{fill:var(--k);font-size:13px}.tzn.full{fill:var(--ink)}
 #drop{position:absolute;inset:0;display:grid;place-content:center;padding:12px;background:color-mix(in srgb,var(--bg) 72%,transparent)}
@@ -211,9 +212,27 @@ body:has(#drop:not([hidden])) #play{background:var(--steel)} /* one gold button 
 .card{padding:3px 8px 2px;font-size:15px;line-height:18px;height:42px;color:var(--dim);border-top:1px solid var(--line)}
 .card b{color:var(--ink);font-weight:700}
 .card div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.card .tight{font-size:13px}
+#peek{display:none} /* phones only: card of the selected player over the pitch, because the team panels are off the screen */
 @media(min-width:1101px) and (max-width:1300px){#score{font-size:14px;gap:6px;padding:0 10px}}
-@media(max-width:1100px){#app{grid-template-rows:auto auto}#field{height:auto}#bottom{grid-template-columns:minmax(0,1fr)}#log{max-height:118px}.lists{overflow:visible}}
+@media(max-width:1100px){#app{grid-template-rows:auto 1fr}#field{height:auto}#bottom{grid-template-columns:minmax(0,1fr)}#log{max-height:118px}.lists{overflow:visible}}
 @media(max-width:640px){#teams{grid-template-columns:minmax(0,1fr)}.bb .bb-btn,.bb .bb-scelta button{min-height:44px}#drop p{font-size:16px}}
+/* Phones. The max-height of #field is the room for the pitch, read by layout(): the first screen less the playback controls. svh, so it doesn't change when the address bar slides away. */
+@media(max-width:640px) and (orientation:portrait),(max-width:1100px) and (max-height:500px) and (orientation:landscape){
+#peek:not([hidden]){display:block;position:relative;place-self:end start;height:auto;margin:6px 6px 18px;padding:4px 10px;pointer-events:none}
+#peek.up{align-self:start}
+#peek div{white-space:normal}
+}
+@media(max-width:640px) and (orientation:portrait){#field{max-height:calc(100svh - 194px)}} /* score, turn, seek bar and buttons */
+@media(max-width:1100px) and (max-height:500px) and (orientation:landscape){
+#field{max-height:calc(100svh - 82px)} /* turn, seek bar and buttons on one line */
+#ctl{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 12px;padding:4px 10px 8px}
+#cmd{display:contents}
+.btns{grid-area:1/1/3/2;grid-template-columns:repeat(5,44px);align-self:center}.bb .btns button{min-height:44px}
+#when{grid-area:1/2}#bar{grid-area:2/2;margin-top:-6px}
+#score{grid-area:1/3/3/4;align-self:center;display:block;border:0;padding:0 18px;line-height:46px}#score span{display:none}#score b{font-size:28px}
+#drop .bb-corpo{max-width:640px;gap:8px;padding:8px 14px}#drop p{font-size:16px}#drop .row{flex-wrap:nowrap}#pick{flex:none}#last{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#speed{grid-area:3/1;align-self:end}.tz{grid-area:3/2/4/4}#log{grid-area:4/1/5/4}
+}
 </style>
 </head>
 <body class="bb">
@@ -223,13 +242,14 @@ body:has(#drop:not([hidden])) #play{background:var(--steel)} /* one gold button 
     <div id="drop"><div class="bb-pannello">
       <h1 class="bb-targa">Open a replay</h1>
       <div class="bb-corpo">
-        <p>Drop a Blood Bowl 3 .bbr file here or choose it from your computer. It is read in your browser and never sent to a server.</p>
+        <p>Drop a Blood Bowl 3 .bbr file here or choose it from your device. It is read in your browser and never sent to a server.</p>
         <div class="row"><button class="bb-btn primario" id="pick">Choose the .bbr file</button><button class="bb-btn" id="last" hidden></button></div>
         <p id="err" role="alert"></p>
       </div>
     </div></div>
   </main>
   <div id="banner" role="status"></div>
+  <div id="peek" class="card bb-pannello" hidden></div>
   <div id="bottom" class="bb-fondo">
     <section id="ctl" class="bb-pannello" aria-label="Replay controls">
       <div id="score" class="bb-tabellone"><span id="na"></span><b id="pts">0 – 0</b><span id="nb"></span></div>
@@ -644,7 +664,7 @@ function elmo({ p, i, cw, ch, c, dk, up, done }) {
   return `<ellipse class="ring" cy="${ch * .12}" rx="${cw * .49}" ry="${ch * .5}" fill="#fff" stroke="#0a0d14" stroke-width="2"/>`
     + `<ellipse cx="2" cy="${ch * .4}" rx="${17 * k}" ry="${4 * k}" opacity=".45"/>`
     + `<g transform="scale(${dir * k} ${up ? k : -k * .8}) translate(0 ${up ? 2 : 4})"><path d="${big ? HORN : ""}" fill="#f4f7fa" stroke="#0a0d14" stroke-width="1.4"/><path d="${CREST}" fill="${up ? "#eef2f6" : "#8b949e"}" stroke="#0a0d14" stroke-width="1.4" stroke-linejoin="round"/><path d="${DOME}" fill="${col}" stroke="#0a0d14" stroke-width="2"/><path d="M-11-3C-9-10-3-13 3-13" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none" opacity="${done || !up ? .2 : .7}"/><path d="${GRILL}" stroke="#0a0d14" stroke-width="4.6" fill="none"/><path d="${GRILL}" stroke="#eef2f6" stroke-width="2.4" fill="none"/></g>`
-    + num(i.number, up ? -1 * k : 0, 18 * k, -dir * 2 * k) + mark(p, up, cw * .4, -ch * .42);
+    + num(i.number, up ? -1 * k : 0, Math.max(12, 18 * k), -dir * 2 * k) + mark(p, up, cw * .4, -ch * .42);
 }
 function spuntoni(n, chiaro = "#f4f8fd", scuro = "#7f9cc4") { // two faces, light from the left
   let a = "", b = ""; for (let k = 0; k < n; k++) { const x = k * 20; a += `M${x} 20L${x + 10} 0V20Z`; b += `M${x + 10} 0L${x + 20} 20H${x + 10}Z`; }
@@ -662,30 +682,35 @@ const tint = (t, q) => `color-mix(in srgb, ${COL[t]} ${TZ[Math.min(4, q)]}%, #ff
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const store = { get(k, d) { try { return localStorage.getItem("bb3v." + k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem("bb3v." + k, v); } catch { /* private mode */ } } };
 let R = null, cur = 0, playing = false, speed = +store.get("speed", 1) === 2 ? 2 : 1, tz = +store.get("tz", 0), hot = null, sel = null, roles = {}, anim = null, timer = 0;
-let cw = 50, ch = 30, top = 14, foot = 14, toks = {}, L = {};
+let cw = 50, ch = 30, top = 14, foot = 14, tall = false, toks = {}, L = {};
 // In the game Y grows upwards (its D8 directions follow the Random Direction template: 2 = up, 7 = down): row 0 is at the bottom.
-const rowTop = (y) => top + (H - 1 - y) * ch; // top edge of a row on screen
-const px = (x) => (x + .5) * cw, py = (y) => rowTop(y) + ch / 2;
+// tall: on a phone held upright the pitch is turned a quarter clockwise, so X grows downwards and Y to the right. It is a turn, not a mirror image.
+const left = (x, y) => (tall ? y : x) * cw, over = (x, y) => top + (tall ? x : H - 1 - y) * ch; // left and top edge of a square on screen
+const px = (x, y) => left(x, y) + cw / 2, py = (x, y) => over(x, y) + ch / 2;
 
 // ---------- pitch: tilted view, so it fills the width and leaves room for the panels ----------
+const wide = () => innerWidth > 1100, upright = matchMedia("(max-width:640px) and (orientation:portrait)");
+const room = () => wide() ? innerHeight - $("bottom").offsetHeight : parseFloat(getComputedStyle($("field")).maxHeight); // height for the pitch; NaN = no limit, the page scrolls (tablets, narrow windows)
 function layout() {
-  const box = $("field"), wide = innerWidth > 1100, w = Math.max(700, box.clientWidth);
-  cw = w / W;
-  ch = wide ? Math.max(cw * .45, Math.min(cw, (innerHeight - $("bottom").offsetHeight - top - foot) / H)) : cw * .7;
-  const h = top + ch * H + foot, s = $("pitch");
+  tall = upright.matches; top = wide() || !room() ? 14 : 9;
+  const box = $("field"), cols = tall ? H : W, rows = tall ? W : H, w = box.clientWidth, space = room();
+  cw = w / cols;
+  ch = space ? Math.max(cw * (tall ? .52 : .45), Math.min(cw, (space - top - foot) / rows)) : cw * .7;
+  const h = top + ch * rows + foot, s = $("pitch");
   s.setAttribute("width", w); s.setAttribute("height", h); s.setAttribute("viewBox", `0 0 ${w} ${h}`);
   box.style.minHeight = h + "px";
-  const y = (n) => top + n * ch, r = (x, yy, a, b, c, o = 1) => `<rect x="${x * cw}" y="${y(yy)}" width="${a * cw}" height="${b * ch}" fill="${c}" opacity="${o}"/>`;
-  let g = r(0, 0, W, H, "var(--campo-1)");
-  for (let i = 1; i < 25; i += 2) g += r(i, 0, 1, H, "var(--campo-2)");
-  g += r(0, 0, 1, H, COL[0], .9) + r(25, 0, 1, H, COL[1], .9);
-  let d = "";
-  for (let x = 0; x <= W; x++) d += `M${x * cw} ${top}V${y(H)}`;
-  for (let k = 0; k <= H; k++) d += `M0 ${y(k)}H${w}`;
+  // u runs from end zone to end zone, v across; the markings are symmetrical, so v can count from either side
+  const at = (u, v) => tall ? `${v * cw} ${top + u * ch}` : `${u * cw} ${top + v * ch}`, line = (u, v, u2, v2) => `M${at(u, v)}L${at(u2, v2)}`;
+  const band = (u, c, o = 1) => `<path d="M${at(u, 0)}L${at(u + 1, 0)}L${at(u + 1, H)}L${at(u, H)}z" fill="${c}" opacity="${o}"/>`;
+  let g = "", d = "";
+  for (let u = 0; u < W; u++) g += band(u, `var(--campo-${u % 2 + 1})`);
+  g += band(0, COL[0], .9) + band(25, COL[1], .9);
+  for (let u = 0; u <= W; u++) d += line(u, 0, u, H);
+  for (let v = 0; v <= H; v++) d += line(0, v, W, v);
   g += `<path d="${d}" stroke="var(--k)" stroke-opacity=".32" fill="none"/>`;
   const grid = `<path d="${d}" stroke="var(--k)" stroke-opacity=".32" fill="none" pointer-events="none"/>`;
-  g += `<path d="M${cw} ${top}V${y(H)}M${25 * cw} ${top}V${y(H)}M${13 * cw} ${top}V${y(H)}" stroke="var(--ink)" stroke-width="2.5" opacity=".8"/>`;
-  g += `<path d="M${cw} ${y(4)}H${25 * cw}M${cw} ${y(11)}H${25 * cw}" stroke="var(--ink)" stroke-width="2" stroke-dasharray="${cw * .3} ${cw * .3}" opacity=".6"/>`;
+  g += `<path d="${line(1, 0, 1, H)}${line(25, 0, 25, H)}${line(13, 0, 13, H)}" stroke="var(--ink)" stroke-width="2.5" opacity=".8"/>`;
+  g += `<path d="${line(1, 4, 25, 4)}${line(1, 11, 25, 11)}" stroke="var(--ink)" stroke-width="2" stroke-dasharray="${cw * .3} ${cw * .3}" opacity=".6"/>`;
   s.innerHTML = `<g>${g}</g><g id="gz"></g>${grid}<g id="gr" pointer-events="none"></g><g id="gt"></g><g id="gb"></g>`;
   L = { z: $("gz"), r: $("gr"), t: $("gt"), b: $("gb") }; toks = {};
   $("bottom").querySelector(".spikes")?.remove();
@@ -697,10 +722,10 @@ function tokenSvg(p) {
   const f = R.frames[cur], up = p.status === 0, done = up && !p.can && f.phase === 5 && f.active === p.team;
   return elmo({ p, i: R.players[p.id], cw, ch, c: COL[p.team], dk: DARK[p.team], up, done });
 }
-function place(id, x, y) { toks[id]?.setAttribute("transform", `translate(${px(x)} ${py(y)})`); }
+function place(id, x, y) { toks[id]?.setAttribute("transform", `translate(${px(x, y)} ${py(x, y)})`); }
 function ballAt(x, y, held) {
   const rx = Math.max(6, cw * .15);
-  L.b.innerHTML = `<g pointer-events="none" transform="translate(${px(x) + (held ? cw * .27 : 0)} ${py(y) - (held ? ch * .42 : 0)}) rotate(-20)"><ellipse rx="${rx + 2}" ry="${rx * .64 + 2}" fill="var(--k)"/><ellipse rx="${rx}" ry="${rx * .64}" fill="var(--ball)" stroke="#fff" stroke-width="1.6"/><path d="M${-rx * .45} 0H${rx * .45}" stroke="#fff" stroke-width="1.6"/></g>`;
+  L.b.innerHTML = `<g pointer-events="none" transform="translate(${px(x, y) + (held ? cw * .27 : 0)} ${py(x, y) - (held ? ch * .42 : 0)}) rotate(-20)"><ellipse rx="${rx + 2}" ry="${rx * .64 + 2}" fill="var(--k)"/><ellipse rx="${rx}" ry="${rx * .64}" fill="var(--ball)" stroke="#fff" stroke-width="1.6"/><path d="M${-rx * .45} 0H${rx * .45}" stroke="#fff" stroke-width="1.6"/></g>`;
 }
 function zones(f) {
   const n = [{}, {}];
@@ -713,7 +738,7 @@ function drawZones(f) {
   const n = zones(f), on = [tz & 1, tz & 2];
   let s = "";
   for (let k = 0; k < W * H; k++) {
-    const v = [0, 1].map((t) => on[t] ? n[t][k] || 0 : 0), x = (k % W) * cw, y = rowTop(Math.floor(k / W)), both = v[0] && v[1];
+    const v = [0, 1].map((t) => on[t] ? n[t][k] || 0 : 0), X = k % W, Y = Math.floor(k / W), x = left(X, Y), y = over(X, Y), both = v[0] && v[1];
     v.forEach((q, t) => {
       if (!q) return;
       // contested square: split diagonally, each half with its own intensity
@@ -743,17 +768,18 @@ function drawReach(f) {
   const p = sel == null ? null : f.players.find((o) => o.id === sel);
   if (!p?.on) { L.r.innerHTML = ""; return; }
   const { dist, busy } = reach(p, f); let move = "", rush = "";
-  for (const [k, d] of dist) if (d) { const c = `M${(k % W) * cw} ${rowTop(Math.floor(k / W))}h${cw}v${ch}h${-cw}z`; if (d <= p.mp) move += c; else rush += c; }
+  for (const [k, d] of dist) if (d) { const x = k % W, y = (k - x) / W, c = `M${left(x, y)} ${over(x, y)}h${cw}v${ch}h${-cw}z`; if (d <= p.mp) move += c; else rush += c; }
+  const [n, e, s, w] = tall ? [[-1, 0], [0, 1], [1, 0], [0, -1]] : [[0, 1], [1, 0], [0, -1], [-1, 0]]; // squares above, right, below and left on screen
   const edge = (lim) => { // outline of the squares within lim steps; doesn't go around single players
-    let s = "";
+    let t = "";
     for (const [k, d] of dist) {
       if (d > lim) continue;
-      const x = k % W, y = (k - x) / W, X = x * cw, Y = rowTop(y);
-      const out = (a, b) => a < 0 || b < 0 || a >= W || b >= H || !(busy.has(b * W + a) || dist.get(b * W + a) <= lim);
-      if (out(x, y + 1)) s += `M${X} ${Y}h${cw}`; if (out(x, y - 1)) s += `M${X} ${Y + ch}h${cw}`;
-      if (out(x - 1, y)) s += `M${X} ${Y}v${ch}`; if (out(x + 1, y)) s += `M${X + cw} ${Y}v${ch}`;
+      const x = k % W, y = (k - x) / W, X = left(x, y), Y = over(x, y);
+      const out = ([i, j]) => { const a = x + i, b = y + j; return a < 0 || b < 0 || a >= W || b >= H || !(busy.has(b * W + a) || dist.get(b * W + a) <= lim); };
+      if (out(n)) t += `M${X} ${Y}h${cw}`; if (out(s)) t += `M${X} ${Y + ch}h${cw}`;
+      if (out(w)) t += `M${X} ${Y}v${ch}`; if (out(e)) t += `M${X + cw} ${Y}v${ch}`;
     }
-    return s;
+    return t;
   };
   const veil = (d, o) => tz ? "" : `<path d="${d}" fill="var(--ink)" opacity="${o}"/>`; // no veil with Tackle Zones on: it would distort their colours
   const line = (d, dash) => `<path d="${d}" stroke="var(--k)" stroke-width="5.5" stroke-linecap="square" fill="none"/><path d="${d}" stroke="var(--gold)" stroke-width="2.5" ${dash ? 'stroke-dasharray="7 6"' : 'stroke-linecap="square"'} fill="none"/>`;
@@ -762,7 +788,7 @@ function drawReach(f) {
 
 // ---------- drawing a step ----------
 function drawBoard(f) {
-  const on = f.players.filter((p) => p.on).sort((a, b) => b.y - a.y || a.x - b.x), seen = new Set();
+  const on = f.players.filter((p) => p.on).sort((a, b) => over(a.x, a.y) - over(b.x, b.y) || left(a.x, a.y) - left(b.x, b.y)), seen = new Set();
   let prev = null;
   for (const p of on) {
     seen.add(String(p.id));
@@ -819,14 +845,21 @@ function mark(f) { // who is acting and who is affected in the step
 function fit(c) { // card lines never wrap: long text gets smaller
   for (const e of c.children) { e.classList.remove("tight"); e.classList.toggle("tight", e.scrollWidth > e.clientWidth); }
 }
+const touch = matchMedia("(hover: none)").matches;
+const HINT = touch ? "Tap: characteristics, Skills and how far the player can move." : "Hover: characteristics and Skills. Click: how far the player can move.";
+function cardHtml(p) {
+  const q = (k) => p.st[k] ? p.st[k] + "+" : "–";
+  return `<div><b>${p.number} ${esc(p.name)}</b> MA ${p.st.MA} ST ${p.st.ST} AG ${q("AG")} PA ${q("PA")} AV ${q("AV")}${p.journeyman ? ", Journeyman" : ""}</div><div>${esc(p.skills.join(", ") || "No Skills or Traits")}</div>`;
+}
 function drawCard() {
-  for (const c of document.querySelectorAll(".card")) {
+  for (const c of document.querySelectorAll(".card[data-t]")) {
     const p = [hot, sel].map((id) => R.players[id]).find((o) => o?.team === +c.dataset.t); // first the player under the pointer, then the selected one
-    if (!p) { c.innerHTML = "<div>Hover: characteristics and Skills. Click: how far the player can move.</div><div>Gold row: acting or selected. Outlined row: affected or receiving.</div>"; fit(c); continue; }
-    const q = (k) => p.st[k] ? p.st[k] + "+" : "–";
-    c.innerHTML = `<div><b>${p.number} ${esc(p.name)}</b> MA ${p.st.MA} ST ${p.st.ST} AG ${q("AG")} PA ${q("PA")} AV ${q("AV")}${p.journeyman ? ", Journeyman" : ""}</div><div>${esc(p.skills.join(", ") || "No Skills or Traits")}</div>`;
+    c.innerHTML = p ? cardHtml(p) : `<div>${HINT}</div><div>Gold row: acting or selected. Outlined row: affected or receiving.</div>`;
     fit(c);
   }
+  const s = R.frames[cur].players.find((o) => o.id === sel && o.on), box = $("peek"); // on phones, on the half of the pitch away from the player
+  box.hidden = !s; if (!s) return;
+  box.innerHTML = cardHtml(R.players[sel]); box.classList.toggle("up", py(s.x, s.y) > (top + ch * (tall ? W : H)) / 2);
 }
 function draw() {
   const f = R.frames[cur], [a, b] = f.teams;
@@ -955,6 +988,7 @@ async function open(name, buffer) {
   } catch (e) { console.error(e); $("err").textContent = e.message; }
 }
 const load = async (f) => { if (f) open(f.name, await f.arrayBuffer()); };
+if (touch) $("file").removeAttribute("accept"); // phones don't know the .bbr extension and may grey the files out; the parser rejects the wrong ones
 $("pick").onclick = $("open").onclick = () => $("file").click();
 $("file").onchange = (e) => { load(e.target.files[0]); e.target.value = ""; };
 addEventListener("dragover", (e) => { e.preventDefault(); document.body.classList.add("over"); });
@@ -973,8 +1007,8 @@ $("drives").onclick = (e) => { const b = e.target.closest("button"); if (b) show
 $("seek").oninput = (e) => R && show(+e.target.value);
 seg("speed", () => speed, (v) => { speed = v; });
 seg("tz", () => tz, (v) => { tz = v; if (R) { drawZones(R.frames[cur]); drawReach(R.frames[cur]); } });
-const over = (e) => { const t = e.target.closest?.("[data-id]"); light(t ? +t.dataset.id : null); };
-$("pitch").addEventListener("pointerover", over); $("teams").addEventListener("pointerover", over);
+const point = (e) => { const t = e.target.closest?.("[data-id]"); light(t ? +t.dataset.id : null); };
+$("pitch").addEventListener("pointerover", point); $("teams").addEventListener("pointerover", point);
 for (const id of ["pitch", "teams"]) {
   $(id).addEventListener("pointerleave", () => light(null));
   $(id).addEventListener("click", (e) => { const t = e.target.closest?.("[data-id]"); if (t) select(+t.dataset.id); else if (id === "pitch") select(null); });
@@ -985,9 +1019,12 @@ addEventListener("keydown", (e) => {
   if (e.key === "Escape") select(null);
   if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); const d = e.key === "ArrowRight" ? 1 : -1; e.shiftKey ? turn(d) : step(d); }
 });
-let lastW = 0, lastH = 0;
-const ro = new ResizeObserver(() => { const w = innerWidth, h = innerHeight; if (w !== lastW || h !== lastH) { lastW = w; lastH = h; $("field").style.minHeight = ""; layout(); } });
-ro.observe(document.documentElement); addEventListener("resize", () => { if (innerWidth !== lastW || innerHeight !== lastH) { lastW = innerWidth; lastH = innerHeight; $("field").style.minHeight = ""; layout(); } });
+let last = "";
+function resized() { // only when the room for the pitch changes: on phones the height of the window also changes while scrolling
+  const now = [innerWidth, room(), upright.matches].join(); if (now === last) return;
+  last = now; $("field").style.minHeight = ""; layout();
+}
+new ResizeObserver(resized).observe(document.documentElement); addEventListener("resize", resized);
 $("ramp").innerHTML = "1" + COL.map((_, t) => [1, 2, 3, 4].map((q) => `<i style="background:${tint(t, q)}"></i>`).join("")).join("&nbsp;") + "4+";
 icon(); layout();
 }
